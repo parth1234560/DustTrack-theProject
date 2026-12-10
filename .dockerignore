@@ -1,0 +1,24 @@
+# Root build context guard. Each service builds from its own folder
+# (services/<name>) with its own .dockerignore; this file protects against a
+# build accidentally run with the repository root as context.
+**/.git
+**/node_modules
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/dist
+.env
+.env.*
+!.env.example
+**/*.tfstate
+**/*.tfstate.*
+**/.terraform
+*accessKeys*.csv
+dummy-cognito-user-for-test-cred
+*.zip
+docs/
+infra/
+tests/
+# Model weights never belong in an image
+**/*.gguf
+**/.ollama

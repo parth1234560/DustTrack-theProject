@@ -5,3 +5,17 @@ dummy-cognito-user-for-test-cred
 .terraform/
 *.tfplan
 infra/terraform/terraform.tfvars
+.env
+.env.*
+!.env.example
+!frontend/.env.example
+node_modules/
+.next/
+out/
+
+# Phase 1 services
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+services/backend/data/
