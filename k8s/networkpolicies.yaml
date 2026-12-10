@@ -1,8 +1,12 @@
-# Ingress isolation inside the "dusttrack" namespace.
+# Ingress AND egress isolation inside the "dusttrack" namespace (zero trust).
 # Enforced only when the cluster has a NetworkPolicy engine (EKS: Amazon VPC CNI
 # with network policy enabled, or Calico). Kubelet health probes are not blocked.
 #
 #   internet/ALB -> frontend:8080 -> backend:8000 -> ai-service:8001 -> ollama-inference:11434
+#
+# Every pod may resolve DNS; otherwise a pod may only open connections to the next
+# hop above. Only Ollama may reach the internet (HTTPS, for the one-time model
+# download) - never private ranges or the EC2 instance metadata service.
 #
 # Default: deny all ingress to every pod in the namespace.
 apiVersion: networking.k8s.io/v1
@@ -71,3 +75,108 @@ spec:
             matchLabels: { app.kubernetes.io/name: ai-service }
       ports:
         - { protocol: TCP, port: 11434 }
+---
+# ------------------------------------------------------------------ egress
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-egress
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: frontend-egress-to-backend
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: frontend }
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: backend }
+      ports:
+        - { protocol: TCP, port: 8000 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend-egress-to-ai
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: backend }
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: ai-service }
+      ports:
+        - { protocol: TCP, port: 8001 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ai-egress-to-ollama
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: ai-service }
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: ollama }
+      ports:
+        - { protocol: TCP, port: 11434 }
+---
+# Model download (registry.ollama.ai and its CDN) over HTTPS only. Private
+# ranges and link-local (169.254.169.254 = instance metadata) are excluded.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ollama-egress-https-internet
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: ollama }
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]
+      ports:
+        - { protocol: TCP, port: 443 }
+---
+# HPA demo only (scripts/eks/demo.sh hpa-load): load pods may call the frontend.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: load-generator-egress-to-frontend
+spec:
+  podSelector:
+    matchLabels: { app: load-generator }
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: frontend }
+      ports:
+        - { protocol: TCP, port: 8080 }

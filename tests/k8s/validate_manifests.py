@@ -100,11 +100,27 @@ def main(rendered_path, compose_path) -> int:
           and '"HTTPS": 443' in annotations.get("alb.ingress.kubernetes.io/listen-ports", "")
           and annotations.get("alb.ingress.kubernetes.io/ssl-redirect") == "443"
           and (cert_arn == "<ACM_CERTIFICATE_ARN>" or cert_arn.startswith("arn:aws:acm:")))
+    waf_arn = annotations.get("alb.ingress.kubernetes.io/wafv2-acl-arn", "")
+    check("Ingress: AWS WAF web ACL attached", waf_arn == "<WAF_ACL_ARN>" or waf_arn.startswith("arn:aws:wafv2:"))
     policy = by_kind.get("NetworkPolicy", {}).get("ollama-from-ai-only")
     sources = [f["podSelector"]["matchLabels"] for rule in (policy or {}).get("spec", {}).get("ingress", [])
                for f in rule.get("from", [])]
     check("NetworkPolicy: only ai-service pods may reach Ollama", sources == [{"app.kubernetes.io/name": "ai-service"}])
     check("NetworkPolicy: default deny ingress", "default-deny-ingress" in by_kind.get("NetworkPolicy", {}))
+    policies = by_kind.get("NetworkPolicy", {})
+    check("NetworkPolicy: default deny egress", "default-deny-egress" in policies)
+    egress_targets = {
+        name: [(f.get("podSelector", {}).get("matchLabels"), f.get("ipBlock"))
+               for rule in p["spec"].get("egress", []) for f in rule.get("to", [])]
+        for name, p in policies.items() if "Egress" in p["spec"]["policyTypes"] and name not in ("default-deny-egress", "allow-dns-egress")
+    }
+    internet = [n for n, targets in egress_targets.items() if any(ip for _, ip in targets)]
+    check("NetworkPolicy: only Ollama may reach the internet", internet == ["ollama-egress-https-internet"], str(internet))
+    ollama_block = policies.get("ollama-egress-https-internet", {}).get("spec", {}).get("egress", [{}])[0]
+    check("NetworkPolicy: Ollama egress is HTTPS only and excludes private ranges + instance metadata",
+          [p["port"] for p in ollama_block.get("ports", [])] == [443]
+          and "169.254.0.0/16" in ollama_block.get("to", [{}])[0].get("ipBlock", {}).get("except", [])
+          and "10.0.0.0/8" in ollama_block["to"][0]["ipBlock"]["except"])
     check("AI uses http://ollama-inference:11434", app_config.get("OLLAMA_BASE_URL") == "http://ollama-inference:11434")
     check("AI_PROVIDER is ollama", app_config.get("AI_PROVIDER") == "ollama")
 
