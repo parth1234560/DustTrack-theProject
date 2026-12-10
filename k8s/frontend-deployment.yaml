@@ -31,7 +31,7 @@ spec:
       containers:
         - name: frontend
           image: dusttrack-frontend         # rewritten to the ECR image by kustomization.yaml
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always   # re-checks the digest only; layers are cached
           ports:
             - { name: http, containerPort: 8080, protocol: TCP }
           env:

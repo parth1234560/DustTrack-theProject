@@ -1,0 +1,37 @@
+# Infrastructure as Code checks for infra/eks (no AWS access needed):
+# format, validate against the pinned providers/modules, Checkov security scan.
+# "terraform apply" is run by an operator (scripts/eks/up.sh), never automatically.
+name: Infrastructure
+
+on:
+  push:
+    branches: [dusttrack-eks-deployment, main]
+    paths: ["infra/eks/**", ".github/workflows/infra.yml"]
+  pull_request:
+    paths: ["infra/eks/**", ".github/workflows/infra.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/eks
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.14.7
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+      - name: Checkov (Terraform security)
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: infra/eks
+          framework: terraform
+          download_external_modules: false
+          quiet: true

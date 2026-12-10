@@ -1,0 +1,179 @@
+# DustTrack CI/CD: test -> security scan -> build & push to ECR -> rolling deploy to EKS
+#   with automatic rollback if the rollout or the post-deploy smoke test fails.
+#
+# Triggered by every commit (push) and pull request. Pull requests only run the
+# test and security stages. Pushes to the deployment branches also build, push
+# and - when the repository variable EKS_DEPLOY_ENABLED is "true" - deploy.
+#
+# AWS access: GitHub OIDC -> IAM role (vars.AWS_DEPLOY_ROLE_ARN, created by
+# infra/eks/modules/cicd). No AWS keys are stored in GitHub.
+#
+# Repository variables (Settings -> Secrets and variables -> Actions -> Variables):
+#   AWS_DEPLOY_ROLE_ARN   terraform output github_actions_role_arn
+#   ACM_CERTIFICATE_ARN   terraform output acm_certificate_arn
+#   EKS_CLUSTER_NAME      terraform output cluster_name      (e.g. dusttrack-dev)
+#   EKS_DEPLOY_ENABLED    "true" while the cluster exists
+name: CI/CD
+
+on:
+  push:
+    branches: [dusttrack-eks-deployment, main]
+    paths-ignore: ["docs/**", "**/*.md", "infra/**", ".github/workflows/infra.yml", ".github/workflows/terraform.yml"]
+  pull_request:
+    branches: [dusttrack-eks-deployment, main]
+    paths-ignore: ["docs/**", "**/*.md", "infra/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cicd-${{ github.ref }}
+  cancel-in-progress: false # never interrupt a deployment half-way
+
+env:
+  AWS_REGION: ap-south-1
+  NAMESPACE: dusttrack
+
+jobs:
+  test:
+    name: Test (unit, integration, build, manifests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # Backend + AI unit tests (inside the Docker test stages), integration tests,
+      # frontend build, Compose config, kustomize + kubeconform + manifest checks.
+      - name: Run test suite
+        run: sh scripts/run-tests.sh
+
+  security:
+    name: Security scans
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Secret scan (fails the build on any finding)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret
+          exit-code: "1"
+      - name: Dependency and Dockerfile scan (HIGH/CRITICAL, report only)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: services
+          scanners: vuln,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+      - name: Render Kubernetes manifests for scanning
+        run: kubectl kustomize k8s > k8s-rendered.yaml
+      - name: Kubernetes manifest scan (Checkov, rendered output)
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          file: k8s-rendered.yaml
+          framework: kubernetes
+          quiet: true
+          soft_fail: true # findings are reported; accepted ones are documented in docs/UC07_SUBMISSION.md
+
+  build:
+    name: Build, scan and push ${{ matrix.service.name }}
+    needs: [test, security]
+    if: github.event_name != 'pull_request' && vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # OIDC token for AWS
+    strategy:
+      fail-fast: true
+      matrix:
+        service:
+          - { name: frontend, context: services/frontend, repo: dusttrack-frontend }
+          - { name: backend, context: services/backend, repo: dusttrack-backend }
+          - { name: ai, context: services/ai-service, repo: dusttrack-ai }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Build (version tag = git SHA)
+        run: |
+          IMAGE="${{ steps.ecr.outputs.registry }}/${{ matrix.service.repo }}:sha-${GITHUB_SHA::7}"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          docker build --provenance=false --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$IMAGE" "${{ matrix.service.context }}"
+      - name: Image scan (fail on fixable CRITICAL vulnerabilities)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Push to ECR (immutable tag)
+        run: docker push "$IMAGE"
+
+  deploy:
+    name: Rolling deploy to EKS
+    needs: build
+    if: github.event_name != 'pull_request' && vars.EKS_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: eks-dev
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Configure kubectl
+        run: aws eks update-kubeconfig --name "${{ vars.EKS_CLUSTER_NAME }}" --region "$AWS_REGION"
+      - name: Render manifests
+        env:
+          ACM_CERTIFICATE_ARN: ${{ vars.ACM_CERTIFICATE_ARN }}
+        run: |
+          AWS_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          export AWS_ACCOUNT_ID
+          export IMAGE_TAG="sha-${GITHUB_SHA::7}"
+          export CHANGE_CAUSE="CI ${GITHUB_EVENT_NAME} ${GITHUB_SHA::7} by ${GITHUB_ACTOR}"
+          bash scripts/eks/render.sh > rendered.yaml
+      - name: Record current revisions (for the rollback report)
+        run: kubectl -n "$NAMESPACE" rollout history deployment/ai-service deployment/backend deployment/frontend || true
+      - name: Apply (rolling update)
+        run: kubectl apply -f rendered.yaml
+      - name: Wait for rollouts
+        run: |
+          for d in backend ai-service frontend; do
+            kubectl -n "$NAMESPACE" rollout status "deployment/$d" --timeout=10m
+          done
+      - name: Smoke test through the load balancer
+        run: |
+          host="$(kubectl -n "$NAMESPACE" get ingress dusttrack -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')"
+          for path in /healthz /api/health; do
+            for i in $(seq 1 12); do
+              # -k: self-signed certificate (no domain); traffic is still TLS.
+              if curl -fsSk --max-time 10 "https://$host$path" >/dev/null; then echo "OK $path"; break; fi
+              [ "$i" = 12 ] && { echo "FAILED $path"; exit 1; }
+              sleep 10
+            done
+          done
+      - name: Automatic rollback on failure
+        if: failure()
+        run: |
+          echo "::error::Deployment failed - rolling back to the previous revision"
+          for d in backend ai-service frontend; do
+            kubectl -n "$NAMESPACE" rollout undo "deployment/$d" || true
+          done
+          for d in backend ai-service frontend; do
+            kubectl -n "$NAMESPACE" rollout status "deployment/$d" --timeout=10m || true
+            kubectl -n "$NAMESPACE" rollout history "deployment/$d" || true
+          done
