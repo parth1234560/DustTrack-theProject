@@ -1,0 +1,26 @@
+# Backend data.
+# - dusttrack-db: SQLite file. ReadWriteOnce (EBS gp3) -> exactly ONE backend pod.
+# - dusttrack-uploads: inspection photos. Written by the backend, READ by the AI
+#   pods (images are passed by reference), so it must be ReadWriteMany: Amazon EFS
+#   (EFS CSI driver, "efs-sc" StorageClass; see storageclasses.example.yaml).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dusttrack-db
+  labels: { app.kubernetes.io/name: backend }
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: gp3
+  resources:
+    requests: { storage: 5Gi }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dusttrack-uploads
+  labels: { app.kubernetes.io/name: backend }
+spec:
+  accessModes: ["ReadWriteMany"]
+  storageClassName: efs-sc
+  resources:
+    requests: { storage: 20Gi }   # EFS is elastic; the value is required but not enforced

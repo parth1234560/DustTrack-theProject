@@ -1,0 +1,32 @@
+# OPTIONAL, not applied by kustomization.yaml (cluster-scoped, environment-specific).
+# Apply once per cluster if these classes do not exist yet.
+#
+# gp3: EBS volumes for the Ollama model store and the SQLite database (RWO).
+#      Requires the aws-ebs-csi-driver add-on.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: gp3
+provisioner: ebs.csi.aws.com
+parameters:
+  type: gp3
+  encrypted: "true"
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+---
+# efs-sc: shared inspection photos (RWX), written by the backend and read by the
+# AI pods. Requires the aws-efs-csi-driver add-on and an EFS file system whose
+# mount targets are reachable from the worker nodes. uid/gid 10001 = app user.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: efs-sc
+provisioner: efs.csi.aws.com
+parameters:
+  provisioningMode: efs-ap
+  fileSystemId: <EFS_FILE_SYSTEM_ID>
+  directoryPerms: "750"
+  uid: "10001"
+  gid: "10001"
+reclaimPolicy: Retain

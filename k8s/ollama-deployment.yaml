@@ -1,0 +1,109 @@
+# Ollama inference runtime (official image) serving Qwen2.5-VL-3B-Instruct.
+# Infrastructure, not a business microservice.
+#
+# Model lifecycle:
+#   initContainer "model-init" runs ensure-model.sh init on the SAME PVC:
+#     start Ollama on localhost -> wait for the API -> pull the model ONLY if it
+#     is missing from the PVC -> verify -> stop -> exit 0.
+#   The main container starts only after that, and the readiness probe
+#   additionally requires the model to be present, so no inference traffic
+#   reaches the pod before the model is available. Restarts reuse the PVC
+#   (no re-download).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ollama
+  labels:
+    app.kubernetes.io/name: ollama
+    app.kubernetes.io/component: inference
+spec:
+  replicas: 1                 # one pod per RWO model volume; see docs/EKS_DEPLOYMENT.md for scaling
+  strategy:
+    type: Recreate            # the RWO PVC cannot attach to two pods during a rolling update
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ollama
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ollama
+        app.kubernetes.io/component: inference
+    spec:
+      terminationGracePeriodSeconds: 30
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+        # The official ollama/ollama image runs as root and stores models in
+        # /root/.ollama. Privilege escalation and all capabilities are removed below.
+      # Optional: pin inference to a dedicated node group (see EKS_DEPLOYMENT.md).
+      # nodeSelector:
+      #   dusttrack.io/workload: inference
+      initContainers:
+        - name: model-init
+          image: ollama/ollama:0.40.21
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "/opt/dusttrack/ensure-model.sh", "init"]
+          env:
+            - name: OLLAMA_MODEL
+              valueFrom: { configMapKeyRef: { name: dusttrack-config, key: OLLAMA_MODEL } }
+            - name: OLLAMA_HOST
+              value: "127.0.0.1:11434"   # init only listens on localhost
+          volumeMounts:
+            - { name: models, mountPath: /root/.ollama }
+            - { name: scripts, mountPath: /opt/dusttrack, readOnly: true }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+      containers:
+        - name: ollama
+          image: ollama/ollama:0.40.21
+          imagePullPolicy: IfNotPresent
+          # Image default command: "ollama serve"
+          ports:
+            - { name: http, containerPort: 11434, protocol: TCP }
+          env:
+            - name: OLLAMA_HOST
+              value: "0.0.0.0:11434"
+            - name: OLLAMA_MODEL
+              valueFrom: { configMapKeyRef: { name: dusttrack-config, key: OLLAMA_MODEL } }
+            - name: OLLAMA_KEEP_ALIVE
+              valueFrom: { configMapKeyRef: { name: dusttrack-config, key: OLLAMA_KEEP_ALIVE } }
+            - { name: OLLAMA_NUM_PARALLEL, value: "1" }
+            - { name: OLLAMA_MAX_LOADED_MODELS, value: "1" }
+          volumeMounts:
+            - { name: models, mountPath: /root/.ollama }
+          # CPU inference of a 3.8B vision model (Q4_K_M weights ~3.2 GB, plus
+          # vision encoder activations and an 8k KV cache). See EKS_DEPLOYMENT.md.
+          resources:
+            requests: { cpu: "2", memory: 6Gi }
+            limits: { cpu: "4", memory: 8Gi }
+          startupProbe:
+            httpGet: { path: /api/version, port: http }
+            periodSeconds: 5
+            failureThreshold: 36          # up to 3 min for the server to start
+          readinessProbe:
+            # Ready only while the configured model is present in the PVC.
+            exec:
+              command: ["/bin/sh", "-c", "ollama show \"$OLLAMA_MODEL\" >/dev/null 2>&1"]
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /api/version, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: ollama-models
+        - name: scripts
+          configMap:
+            name: ollama-scripts      # generated from ollama/ensure-model.sh by kustomize
+            defaultMode: 0555

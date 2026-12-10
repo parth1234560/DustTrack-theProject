@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  labels:
+    app.kubernetes.io/name: backend
+    app.kubernetes.io/component: api
+spec:
+  replicas: 1          # SQLite on a RWO volume: single writer. Scale out only after moving to DynamoDB/RDS.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: backend
+        app.kubernetes.io/component: api
+    spec:
+      terminationGracePeriodSeconds: 30
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: backend
+          image: dusttrack-backend          # rewritten to the ECR image by kustomization.yaml
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8000, protocol: TCP }
+          envFrom:
+            - configMapRef: { name: dusttrack-config }
+          env:
+            - name: AUTH_SECRET
+              valueFrom: { secretKeyRef: { name: dusttrack-secrets, key: AUTH_SECRET } }
+            - name: INTERNAL_API_TOKEN
+              valueFrom: { secretKeyRef: { name: dusttrack-secrets, key: INTERNAL_API_TOKEN } }
+            - name: DEMO_INSPECTOR_PASSWORD
+              valueFrom: { secretKeyRef: { name: dusttrack-secrets, key: DEMO_INSPECTOR_PASSWORD } }
+            - name: DEMO_SUPERVISOR_PASSWORD
+              valueFrom: { secretKeyRef: { name: dusttrack-secrets, key: DEMO_SUPERVISOR_PASSWORD } }
+          volumeMounts:
+            - { name: db, mountPath: /data/db }
+            - { name: uploads, mountPath: /data/uploads }
+            - { name: tmp, mountPath: /tmp }
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          startupProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+      volumes:
+        - name: db
+          persistentVolumeClaim: { claimName: dusttrack-db }
+        - name: uploads
+          persistentVolumeClaim: { claimName: dusttrack-uploads }
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  labels: { app.kubernetes.io/name: backend }
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: backend
+  ports:
+    - { name: http, port: 8000, targetPort: http, protocol: TCP }

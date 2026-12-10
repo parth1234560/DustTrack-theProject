@@ -1,0 +1,73 @@
+# Ingress isolation inside the "dusttrack" namespace.
+# Enforced only when the cluster has a NetworkPolicy engine (EKS: Amazon VPC CNI
+# with network policy enabled, or Calico). Kubelet health probes are not blocked.
+#
+#   internet/ALB -> frontend:8080 -> backend:8000 -> ai-service:8001 -> ollama-inference:11434
+#
+# Default: deny all ingress to every pod in the namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+# Frontend: the only workload reachable from outside the namespace (via the ALB).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: frontend-from-anywhere
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: frontend }
+  policyTypes: ["Ingress"]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 8080 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend-from-frontend
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: backend }
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: frontend }
+      ports:
+        - { protocol: TCP, port: 8000 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ai-from-backend
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: ai-service }
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: backend }
+      ports:
+        - { protocol: TCP, port: 8001 }
+---
+# Ollama: reachable ONLY from the AI pods. Backend and frontend cannot call it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ollama-from-ai-only
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: ollama }
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: ai-service }
+      ports:
+        - { protocol: TCP, port: 11434 }

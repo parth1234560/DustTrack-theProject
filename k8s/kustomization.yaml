@@ -1,0 +1,50 @@
+# DustTrack on Amazon EKS:  kubectl apply -k k8s/   (after editing the image placeholders)
+# Preview offline:          kubectl kustomize k8s/
+#
+# Four Deployments: frontend, backend, ai-service (application) + ollama (inference).
+# Not applied here on purpose: secrets.example.yaml (create the Secret out of band),
+# ingress.example.yaml and storageclasses.example.yaml (cluster-specific).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: dusttrack
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: dusttrack
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - frontend-deployment.yaml
+  - backend-pvc.yaml
+  - backend-deployment.yaml
+  - ai-deployment.yaml
+  - ollama-pvc.yaml
+  - ollama-service.yaml
+  - ollama-deployment.yaml
+  - networkpolicies.yaml
+
+# The Ollama initialisation script is the same file Docker Compose mounts.
+configMapGenerator:
+  - name: ollama-scripts
+    files:
+      - ensure-model.sh=ollama/ensure-model.sh
+
+# Replace <AWS_ACCOUNT_ID>, <AWS_REGION> and the tag before applying
+# (or run: kustomize edit set image dusttrack-backend=<ecr-uri>:<tag> ...).
+images:
+  - name: dusttrack-frontend
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/dusttrack-frontend
+    newTag: "1.0.0"
+  - name: dusttrack-backend
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/dusttrack-backend
+    newTag: "1.0.0"
+  - name: dusttrack-ai
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/dusttrack-ai
+    newTag: "1.0.0"
+  # Official Ollama image (not built by us). To pull from a private registry
+  # instead, mirror it to ECR and set newName to the mirror.
+  - name: ollama/ollama
+    newTag: "0.40.21"

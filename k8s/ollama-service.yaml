@@ -1,0 +1,19 @@
+# Internal inference endpoint: http://ollama-inference:11434
+# ClusterIP only: never a LoadBalancer/NodePort/Ingress. NetworkPolicy
+# "ollama-from-ai-only" additionally restricts callers to the AI pods.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama-inference
+  labels:
+    app.kubernetes.io/name: ollama
+    app.kubernetes.io/component: inference
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: ollama
+  ports:
+    - name: http
+      port: 11434
+      targetPort: http
+      protocol: TCP

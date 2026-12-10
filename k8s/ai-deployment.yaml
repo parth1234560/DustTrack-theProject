@@ -1,0 +1,96 @@
+# DustTrack AI microservice: the SAME image as Docker Compose; only the
+# ConfigMap differs (OLLAMA_BASE_URL=http://ollama-inference:11434).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-service
+  labels:
+    app.kubernetes.io/name: ai-service
+    app.kubernetes.io/component: ai
+spec:
+  replicas: 2          # stateless HTTP client of Ollama; real capacity is bounded by Ollama
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ai-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ai-service
+        app.kubernetes.io/component: ai
+    spec:
+      terminationGracePeriodSeconds: 30
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: ai-service
+          image: dusttrack-ai               # rewritten to the ECR image by kustomization.yaml
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8001, protocol: TCP }
+          env:
+            - name: AI_PROVIDER
+              valueFrom: { configMapKeyRef: { name: dusttrack-config, key: AI_PROVIDER } }
+            - name: OLLAMA_BASE_URL
+              valueFrom: { configMapKeyRef: { name: dusttrack-config, key: OLLAMA_BASE_URL } }
+            - name: OLLAMA_MODEL
+              valueFrom: { configMapKeyRef: { name: dusttrack-config, key: OLLAMA_MODEL } }
+            - name: OLLAMA_TIMEOUT_SECONDS
+              valueFrom: { configMapKeyRef: { name: dusttrack-config, key: OLLAMA_TIMEOUT_SECONDS } }
+            - name: OLLAMA_TOTAL_DEADLINE_SECONDS
+              valueFrom: { configMapKeyRef: { name: dusttrack-config, key: OLLAMA_TOTAL_DEADLINE_SECONDS } }
+            - name: OLLAMA_KEEP_ALIVE
+              valueFrom: { configMapKeyRef: { name: dusttrack-config, key: OLLAMA_KEEP_ALIVE } }
+            - name: IMAGE_ROOT
+              valueFrom: { configMapKeyRef: { name: dusttrack-config, key: IMAGE_ROOT } }
+            - name: LOG_LEVEL
+              valueFrom: { configMapKeyRef: { name: dusttrack-config, key: LOG_LEVEL } }
+            - name: INTERNAL_API_TOKEN
+              valueFrom: { secretKeyRef: { name: dusttrack-secrets, key: INTERNAL_API_TOKEN } }
+          volumeMounts:
+            - { name: uploads, mountPath: /data/uploads, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+          startupProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+            failureThreshold: 24
+          # Ready only when Ollama answers AND the model is present (GET /ready).
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 20
+            failureThreshold: 3
+          # Liveness never depends on Ollama, so an Ollama restart does not restart AI pods.
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+      volumes:
+        - name: uploads
+          persistentVolumeClaim: { claimName: dusttrack-uploads, readOnly: true }
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-service
+  labels: { app.kubernetes.io/name: ai-service }
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: ai-service
+  ports:
+    - { name: http, port: 8001, targetPort: http, protocol: TCP }

@@ -1,0 +1,31 @@
+# Non-sensitive configuration shared by the DustTrack Deployments.
+# Secrets (AUTH_SECRET, INTERNAL_API_TOKEN, demo passwords) live in the
+# "dusttrack-secrets" Secret; see secrets.example.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dusttrack-config
+data:
+  LOG_LEVEL: "INFO"
+
+  # ---- AI inference (same values as Docker Compose except the URL) ----
+  AI_PROVIDER: "ollama"
+  OLLAMA_BASE_URL: "http://ollama-inference:11434"   # ClusterIP Service below
+  OLLAMA_MODEL: "qwen2.5vl:3b-q4_K_M"                 # verified Qwen2.5-VL-3B-Instruct, Q4_K_M
+  OLLAMA_TIMEOUT_SECONDS: "240"
+  OLLAMA_TOTAL_DEADLINE_SECONDS: "280"
+  OLLAMA_KEEP_ALIVE: "30m"
+  IMAGE_ROOT: "/data/uploads"
+
+  # ---- backend ----
+  APP_ENV: "eks"
+  DATABASE_PATH: "/data/db/dusttrack.db"
+  UPLOAD_DIR: "/data/uploads"
+  AI_SERVICE_URL: "http://ai-service:8001"
+  AI_SERVICE_TIMEOUT_SECONDS: "300"   # > OLLAMA_TOTAL_DEADLINE_SECONDS
+  AUTH_MODE: "local"                  # development adapter; replace with Cognito before production
+  SEED_DEMO_DATA: "true"
+  CORS_ORIGINS: ""
+
+  # ---- frontend (Nginx /api proxy target) ----
+  BACKEND_URL: "http://backend:8000"
