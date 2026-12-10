@@ -8,6 +8,7 @@
 #   kms         customer-managed key for Secrets Manager, EFS and logs
 #   secrets     application secrets in AWS Secrets Manager
 #   tls         self-signed certificate imported into ACM (no domain available)
+#   waf         AWS WAF on the ALB: IP reputation, bad inputs, core rules, rate limit
 #   platform    namespace, storage classes, AWS Load Balancer Controller, External Secrets, RBAC
 #   monitoring  Container Insights log groups, CloudWatch dashboard, alarms -> SNS e-mail
 #
@@ -64,6 +65,7 @@ module "cicd" {
   cluster_name         = local.cluster_name
   github_repository    = var.github_repository
   github_branches      = var.github_branches
+  github_environments  = var.github_environments
   create_oidc_provider = var.create_github_oidc_provider
   ecr_repository_arns  = values(module.ecr.repository_arns)
 }
@@ -115,6 +117,14 @@ module "storage" {
   private_subnet_ids     = module.network.private_subnet_ids
   node_security_group_id = module.cluster.node_security_group_id
   kms_key_arn            = module.kms.key_arn
+}
+
+module "waf" {
+  source = "./modules/waf"
+
+  name                = local.name
+  rate_limit_per_5min = var.waf_rate_limit_per_5min
+  kms_key_arn         = module.kms.key_arn
 }
 
 module "tls" {

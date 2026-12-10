@@ -120,10 +120,23 @@ variable "github_branches" {
   default     = ["dusttrack-eks-deployment", "main"]
 }
 
+variable "github_environments" {
+  description = "GitHub environments whose jobs may deploy (protect them with required reviewers)"
+  type        = list(string)
+  default     = ["eks-dev"]
+}
+
 variable "create_github_oidc_provider" {
   description = "Create the GitHub Actions OIDC provider (only one may exist per account)"
   type        = bool
   default     = true
+}
+
+# ---------------------------------------------------------------- edge security
+variable "waf_rate_limit_per_5min" {
+  description = "AWS WAF: requests per 5 minutes per client IP before blocking"
+  type        = number
+  default     = 2000
 }
 
 # ---------------------------------------------------------------- monitoring

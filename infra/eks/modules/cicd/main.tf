@@ -5,9 +5,16 @@
 # (EKS access entry -> group -> RoleBinding in modules/platform).
 
 locals {
-  oidc_url        = "token.actions.githubusercontent.com"
-  oidc_arn        = var.create_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : "arn:aws:iam::${var.account_id}:oidc-provider/${local.oidc_url}"
-  allowed_subject = [for b in var.github_branches : "repo:${var.github_repository}:ref:refs/heads/${b}"]
+  oidc_url = "token.actions.githubusercontent.com"
+  oidc_arn = var.create_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : "arn:aws:iam::${var.account_id}:oidc-provider/${local.oidc_url}"
+  # Subjects GitHub puts in the OIDC token:
+  #   build jobs (no environment)  -> repo:<owner>/<repo>:ref:refs/heads/<branch>
+  #   deploy/rollback jobs          -> repo:<owner>/<repo>:environment:<environment>
+  # Pull requests (repo:...:pull_request) and other branches are NOT trusted.
+  allowed_subject = concat(
+    [for b in var.github_branches : "repo:${var.github_repository}:ref:refs/heads/${b}"],
+    [for e in var.github_environments : "repo:${var.github_repository}:environment:${e}"],
+  )
 }
 
 resource "aws_iam_openid_connect_provider" "github" {

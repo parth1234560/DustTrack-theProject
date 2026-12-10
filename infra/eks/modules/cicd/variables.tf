@@ -29,3 +29,8 @@ variable "create_oidc_provider" {
 variable "ecr_repository_arns" {
   type = list(string)
 }
+
+variable "github_environments" {
+  description = "GitHub deployment environments (deploy/rollback jobs) allowed to assume the role"
+  type        = list(string)
+}
