@@ -1,0 +1,18 @@
+# Weekly dependency updates as pull requests (they run through CI and its scans).
+version: 2
+updates:
+  - package-ecosystem: github-actions   # keeps the SHA-pinned actions current
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directories: [/services/frontend, /services/backend, /services/ai-service]
+    schedule: { interval: weekly }
+  - package-ecosystem: pip
+    directories: [/services/backend, /services/ai-service]
+    schedule: { interval: weekly }
+  - package-ecosystem: npm
+    directory: /services/frontend
+    schedule: { interval: weekly }
+  - package-ecosystem: terraform
+    directory: /infra/eks
+    schedule: { interval: weekly }
