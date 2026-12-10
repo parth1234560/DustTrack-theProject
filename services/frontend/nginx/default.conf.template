@@ -1,0 +1,45 @@
+# Rendered at container start by the nginx image's envsubst step.
+# ${BACKEND_URL} is the only variable substituted (see NGINX_ENVSUBST_FILTER).
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+    root /usr/share/nginx/html;
+
+    # Must exceed the backend's MAX_UPLOAD_BYTES (3.75 MB) so the backend
+    # returns its own clear 413 error instead of Nginx's HTML page.
+    client_max_body_size 5m;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Public API: only /api/* is forwarded, and only to the backend.
+    # The AI service is never reachable through this proxy.
+    location /api/ {
+        proxy_pass ${BACKEND_URL};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 90s;
+    }
+
+    # Fingerprinted build assets: cache for a long time.
+    location /assets/ {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # Single-page app: unknown paths fall back to index.html.
+    location / {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri /index.html;
+    }
+}
