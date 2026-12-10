@@ -12,6 +12,18 @@ output "photo_bucket_name" {
   value = module.storage.photo_bucket_name
 }
 
+output "frontend_bucket_name" {
+  value = module.storage.frontend_bucket_name
+}
+
+output "frontend_website_url" {
+  value = "http://${module.storage.frontend_website_endpoint}"
+}
+
+output "image_hashes_table_name" {
+  value = module.database.image_hashes_table_name
+}
+
 output "inspections_table_name" {
   value = module.database.inspections_table_name
 }

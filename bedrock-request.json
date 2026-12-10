@@ -1,0 +1,17 @@
+{
+    "inferenceConfig":  {
+                            "temperature":  0.2,
+                            "maxTokens":  100
+                        },
+    "messages":  [
+                     {
+                         "content":  [
+                                         {
+                                             "text":  "Say hello"
+                                         }
+                                     ],
+                         "role":  "user"
+                     }
+                 ],
+    "modelId":  "apac.amazon.nova-lite-v1:0"
+}

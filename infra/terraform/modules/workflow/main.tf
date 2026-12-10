@@ -4,86 +4,8 @@ data "aws_region" "current" {}
 
 data "archive_file" "placeholder" {
   type        = "zip"
+  source_file = "${path.module}/../../../../backend/workflow.py"
   output_path = "${path.module}/placeholder.zip"
-
-  source {
-    filename = "lambda_function.py"
-    content  = <<-PYTHON
-import os
-import urllib.parse
-from datetime import datetime, timezone
-
-import boto3
-
-dynamodb = boto3.resource("dynamodb")
-inspections = dynamodb.Table(os.environ["INSPECTIONS_TABLE"])
-
-def handler(event, context):
-    step = os.environ.get("STEP_NAME", "Unknown")
-    now = datetime.now(timezone.utc).isoformat()
-
-    detail = event.get("detail", {})
-    encoded_key = detail.get("object", {}).get("key", "")
-    photo_key = urllib.parse.unquote_plus(encoded_key)
-    inspection_id = None
-
-    parts = photo_key.split("/")
-    if len(parts) >= 3 and parts[0] == "inspections":
-        inspection_id = parts[1]
-
-    if step == "validate_input":
-        if not inspection_id:
-            raise ValueError("Could not derive inspection ID from S3 object key")
-
-        inspections.update_item(
-            Key={"inspectionId": inspection_id},
-            UpdateExpression="SET #status = :status, processingStartedAt = :now",
-            ExpressionAttributeNames={"#status": "status"},
-            ExpressionAttributeValues={
-                ":status": "PROCESSING",
-                ":now": now,
-            },
-        )
-
-        return {
-            "step": step,
-            "status": "ok",
-            "inspectionId": inspection_id,
-            "photoKey": photo_key,
-        }
-
-    inspection_id = event.get("validation", {}).get("inspectionId", inspection_id)
-
-    if step == "publish_work_list":
-        if not inspection_id:
-            raise ValueError("Missing inspection ID for publish step")
-
-        inspections.update_item(
-            Key={"inspectionId": inspection_id},
-            UpdateExpression="SET #status = :status, completedAt = :now, workflowResult = :result",
-            ExpressionAttributeNames={"#status": "status"},
-            ExpressionAttributeValues={
-                ":status": "COMPLETED",
-                ":now": now,
-                ":result": "MVP workflow completed. Replace placeholder AI/weather/scoring handlers with Abdul's final logic.",
-            },
-        )
-
-        return {
-            "step": step,
-            "status": "ok",
-            "inspectionId": inspection_id,
-            "message": "Inspection marked COMPLETED",
-        }
-
-    return {
-        "step": step,
-        "status": "ok",
-        "inspectionId": inspection_id,
-        "message": f"{step} completed with MVP placeholder logic"
-    }
-PYTHON
-  }
 }
 
 resource "aws_iam_role" "step_functions" {
@@ -128,7 +50,8 @@ locals {
     "fetch_weather",
     "update_cadence",
     "score_segment",
-    "publish_work_list"
+    "publish_work_list",
+    "mark_failed"
   ])
 
   transient_lambda_errors = [
@@ -149,7 +72,7 @@ locals {
     Catch = [{
       ErrorEquals = ["States.ALL"]
       ResultPath  = "$.workflow_error"
-      Next        = "WorkflowFailed"
+      Next        = "MarkWorkflowFailed"
     }]
   }
 }
@@ -159,16 +82,22 @@ resource "aws_lambda_function" "placeholder" {
 
   function_name = "${var.name_prefix}-${replace(each.key, "_", "-")}"
   role          = aws_iam_role.lambda.arn
-  handler       = "lambda_function.handler"
+  handler       = "workflow.lambda_handler"
   runtime       = "python3.12"
+  timeout       = 20
+  memory_size   = 256
 
   filename         = data.archive_file.placeholder.output_path
   source_code_hash = data.archive_file.placeholder.output_base64sha256
 
   environment {
     variables = {
-      STEP_NAME         = each.key
-      INSPECTIONS_TABLE = var.inspections_table_name
+      STEP_NAME          = each.key
+      INSPECTIONS_TABLE  = var.inspections_table_name
+      SEGMENTS_TABLE     = var.segments_table_name
+      IMAGE_HASHES_TABLE = var.image_hashes_table_name
+      PHOTO_BUCKET       = var.photo_bucket_name
+      BEDROCK_MODEL_ID   = var.bedrock_model_id
     }
   }
 
@@ -184,16 +113,36 @@ resource "aws_iam_role_policy" "lambda_dynamodb_access" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         Effect = "Allow"
         Action = [
           "dynamodb:GetItem",
-          "dynamodb:UpdateItem"
+          "dynamodb:PutItem",
+          "dynamodb:UpdateItem",
+          "dynamodb:Scan"
         ]
-        Resource = "arn:aws:dynamodb:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/${var.inspections_table_name}"
+        Resource = [
+          "arn:aws:dynamodb:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/${var.inspections_table_name}",
+          "arn:aws:dynamodb:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/${var.segments_table_name}",
+          "arn:aws:dynamodb:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/${var.image_hashes_table_name}"
+        ]
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject"
+        ]
+        Resource = "arn:aws:s3:::${var.photo_bucket_name}/inspections/*"
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "bedrock:InvokeModel"
+        ]
+        Resource = "*"
       }
-    ]
+    ])
   })
 }
 
@@ -226,11 +175,24 @@ resource "aws_sfn_state_machine" "photo_processing" {
         Type       = "Task"
         Resource   = aws_lambda_function.placeholder["validate_input"].arn
         ResultPath = "$.validation"
-        Next       = "AnalyseImageAndFetchWeather"
+        Next       = "InspectionAccepted"
       }, local.task_error_handling)
 
+      InspectionAccepted = {
+        Type = "Choice"
 
+        Choices = [{
+          Variable      = "$.validation.accepted"
+          BooleanEquals = false
+          Next          = "InspectionRejected"
+        }]
 
+        Default = "AnalyseImageAndFetchWeather"
+      }
+
+      InspectionRejected = {
+        Type = "Succeed"
+      }
 
       AnalyseImageAndFetchWeather = merge({
         Type = "Parallel"
@@ -334,6 +296,13 @@ resource "aws_sfn_state_machine" "photo_processing" {
         ResultPath = "$.work_list"
         End        = true
       }, local.task_error_handling)
+
+      MarkWorkflowFailed = {
+        Type       = "Task"
+        Resource   = aws_lambda_function.placeholder["mark_failed"].arn
+        ResultPath = "$.failure_record"
+        Next       = "WorkflowFailed"
+      }
 
       WorkflowFailed = {
         Type  = "Fail"

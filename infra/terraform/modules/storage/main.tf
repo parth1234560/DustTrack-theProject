@@ -7,6 +7,68 @@ resource "aws_s3_bucket" "photos" {
   }
 }
 
+resource "aws_s3_bucket" "frontend" {
+  bucket = var.frontend_bucket_name
+
+  tags = {
+    Name = "DustTrack frontend"
+  }
+}
+
+resource "aws_s3_bucket_website_configuration" "frontend" {
+  bucket = aws_s3_bucket.frontend.id
+
+  index_document {
+    suffix = "index.html"
+  }
+
+  error_document {
+    key = "index.html"
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "frontend" {
+  bucket = aws_s3_bucket.frontend.id
+
+  block_public_acls       = true
+  block_public_policy     = false
+  ignore_public_acls      = true
+  restrict_public_buckets = false
+}
+
+resource "aws_s3_bucket_policy" "frontend_public_read" {
+  bucket = aws_s3_bucket.frontend.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "PublicReadFrontend"
+      Effect    = "Allow"
+      Principal = "*"
+      Action    = "s3:GetObject"
+      Resource  = "${aws_s3_bucket.frontend.arn}/*"
+    }]
+  })
+
+  depends_on = [aws_s3_bucket_public_access_block.frontend]
+}
+
+resource "aws_s3_object" "frontend_index" {
+  bucket       = aws_s3_bucket.frontend.id
+  key          = "index.html"
+  source       = "${path.module}/../../../../frontend/abc.html"
+  content_type = "text/html"
+  etag         = filemd5("${path.module}/../../../../frontend/abc.html")
+}
+
+resource "aws_s3_object" "frontend_abc" {
+  bucket       = aws_s3_bucket.frontend.id
+  key          = "abc.html"
+  source       = "${path.module}/../../../../frontend/abc.html"
+  content_type = "text/html"
+  etag         = filemd5("${path.module}/../../../../frontend/abc.html")
+}
+
 resource "aws_s3_bucket_public_access_block" "photos" {
   bucket = aws_s3_bucket.photos.id
 

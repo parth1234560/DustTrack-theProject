@@ -3,8 +3,12 @@ data "aws_region" "current" {}
 
 data "archive_file" "placeholder" {
   type        = "zip"
-  source_file = "${path.module}/lambda/handler.py"
   output_path = "${path.module}/placeholder.zip"
+
+  source {
+    filename = "handler.py"
+    content  = file("${path.module}/../../../../backend/abc.py")
+  }
 }
 
 resource "aws_iam_role" "lambda" {
@@ -86,6 +90,7 @@ locals {
     "POST /v1/inspections",
     "GET /v1/inspections/{id}",
     "GET /v1/worklist",
+    "GET /v1/roads/nearby",
     "GET /v1/segments/{id}",
     "POST /v1/segments/{id}/cleaned",
     "GET /v1/segments"
@@ -144,12 +149,16 @@ resource "aws_iam_role_policy" "dynamodb_access" {
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:UpdateItem",
-          "dynamodb:Scan"
+          "dynamodb:Scan",
+          "dynamodb:Query"
         ]
         Resource = [
           "arn:aws:dynamodb:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/${var.inspections_table_name}",
+          "arn:aws:dynamodb:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/${var.inspections_table_name}/index/*",
           "arn:aws:dynamodb:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/${var.segments_table_name}",
-          "arn:aws:dynamodb:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/${var.cleaning_events_table_name}"
+          "arn:aws:dynamodb:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/${var.segments_table_name}/index/*",
+          "arn:aws:dynamodb:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/${var.cleaning_events_table_name}",
+          "arn:aws:dynamodb:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/${var.cleaning_events_table_name}/index/*"
         ]
       }
     ]
@@ -166,7 +175,8 @@ resource "aws_iam_role_policy" "photo_upload_access" {
       {
         Effect = "Allow"
         Action = [
-          "s3:PutObject"
+          "s3:PutObject",
+          "s3:GetObject"
         ]
         Resource = "arn:aws:s3:::${var.photo_bucket_name}/inspections/*"
       }
