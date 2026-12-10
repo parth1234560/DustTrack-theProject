@@ -1,0 +1,193 @@
+# Observability for the cluster and the app:
+#   * Container Insights log groups, created up front with a 7-day retention
+#   * SNS topic (encrypted) + optional e-mail subscription for alarms
+#   * CloudWatch alarms: node CPU/memory, failed nodes, container restarts per
+#     workload, Ollama not running
+#   * one CloudWatch dashboard with the metrics used in the demo
+# Metrics come from the amazon-cloudwatch-observability EKS add-on.
+
+locals {
+  ci_namespace = "ContainerInsights"
+  workloads    = ["frontend", "backend", "ai-service", "ollama"]
+}
+
+resource "aws_cloudwatch_log_group" "container_insights" {
+  for_each = toset(["application", "dataplane", "host", "performance"])
+  #checkov:skip=CKV_AWS_338:7-day retention is deliberate for a short-lived demo cluster (cost).
+  name              = "/aws/containerinsights/${var.cluster_name}/${each.key}"
+  retention_in_days = 7
+  kms_key_id        = var.kms_key_arn
+}
+
+resource "aws_sns_topic" "alarms" {
+  name              = "${var.name}-alarms"
+  kms_master_key_id = "alias/aws/sns"
+}
+
+resource "aws_sns_topic_subscription" "email" {
+  count     = var.alarm_email == "" ? 0 : 1
+  topic_arn = aws_sns_topic.alarms.arn
+  protocol  = "email"
+  endpoint  = var.alarm_email
+}
+
+# ---------------------------------------------------------------- alarms
+resource "aws_cloudwatch_metric_alarm" "node_cpu_high" {
+  alarm_name          = "${var.name}-node-cpu-high"
+  alarm_description   = "Average node CPU above 80% for 10 minutes"
+  namespace           = local.ci_namespace
+  metric_name         = "node_cpu_utilization"
+  dimensions          = { ClusterName = var.cluster_name }
+  statistic           = "Average"
+  period              = 300
+  evaluation_periods  = 2
+  threshold           = 80
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "node_memory_high" {
+  alarm_name          = "${var.name}-node-memory-high"
+  alarm_description   = "Average node memory above 85% for 10 minutes"
+  namespace           = local.ci_namespace
+  metric_name         = "node_memory_utilization"
+  dimensions          = { ClusterName = var.cluster_name }
+  statistic           = "Average"
+  period              = 300
+  evaluation_periods  = 2
+  threshold           = 85
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "failed_nodes" {
+  alarm_name          = "${var.name}-failed-nodes"
+  alarm_description   = "At least one worker node is failing"
+  namespace           = local.ci_namespace
+  metric_name         = "cluster_failed_node_count"
+  dimensions          = { ClusterName = var.cluster_name }
+  statistic           = "Maximum"
+  period              = 60
+  evaluation_periods  = 2
+  threshold           = 0
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+}
+
+# Fires when a container of a workload restarts (crash, OOM kill, failed liveness
+# probe) - this is the alarm shown in the failure-simulation demo.
+resource "aws_cloudwatch_metric_alarm" "container_restarts" {
+  for_each = toset(local.workloads)
+
+  alarm_name          = "${var.name}-${each.key}-restarts"
+  alarm_description   = "Containers of ${each.key} restarted (crash, OOM or failed liveness probe)"
+  namespace           = local.ci_namespace
+  metric_name         = "pod_number_of_container_restarts"
+  dimensions          = { ClusterName = var.cluster_name, Namespace = var.app_namespace, PodName = each.key }
+  statistic           = "Maximum"
+  period              = 60
+  evaluation_periods  = 1
+  threshold           = 0
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "ollama_down" {
+  alarm_name          = "${var.name}-ollama-not-running"
+  alarm_description   = "No running Ollama pod: AI assessments will fail"
+  namespace           = local.ci_namespace
+  metric_name         = "service_number_of_running_pods"
+  dimensions          = { ClusterName = var.cluster_name, Namespace = var.app_namespace, Service = "ollama-inference" }
+  statistic           = "Minimum"
+  period              = 60
+  evaluation_periods  = 3
+  threshold           = 1
+  comparison_operator = "LessThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+}
+
+# ---------------------------------------------------------------- dashboard
+locals {
+  cluster_dim = ["ClusterName", var.cluster_name]
+  pod_metric = { for w in local.workloads : w => [
+    local.ci_namespace, "pod_cpu_utilization", "ClusterName", var.cluster_name,
+    "Namespace", var.app_namespace, "PodName", w,
+  ] }
+}
+
+resource "aws_cloudwatch_dashboard" "this" {
+  dashboard_name = var.name
+
+  dashboard_body = jsonencode({
+    widgets = [
+      {
+        type = "metric", x = 0, y = 0, width = 12, height = 6
+        properties = {
+          title = "Node CPU / memory utilization (%)", region = var.region, view = "timeSeries", stat = "Average", period = 60
+          metrics = [
+            concat([local.ci_namespace, "node_cpu_utilization"], local.cluster_dim),
+            concat([local.ci_namespace, "node_memory_utilization"], local.cluster_dim),
+          ]
+        }
+      },
+      {
+        type = "metric", x = 12, y = 0, width = 12, height = 6
+        properties = {
+          title = "Nodes (running / failed)", region = var.region, view = "timeSeries", stat = "Maximum", period = 60
+          metrics = [
+            concat([local.ci_namespace, "cluster_node_count"], local.cluster_dim),
+            concat([local.ci_namespace, "cluster_failed_node_count"], local.cluster_dim),
+          ]
+        }
+      },
+      {
+        type = "metric", x = 0, y = 6, width = 12, height = 6
+        properties = {
+          title   = "Pod CPU utilization per workload (%)", region = var.region, view = "timeSeries", stat = "Average", period = 60
+          metrics = [for w in local.workloads : local.pod_metric[w]]
+        }
+      },
+      {
+        type = "metric", x = 12, y = 6, width = 12, height = 6
+        properties = {
+          title = "Running pods per workload (HPA scaling)", region = var.region, view = "timeSeries", stat = "Average", period = 60
+          metrics = [for w in local.workloads : [
+            local.ci_namespace, "pod_number_of_running_containers", "ClusterName", var.cluster_name,
+            "Namespace", var.app_namespace, "PodName", w,
+          ]]
+        }
+      },
+      {
+        type = "metric", x = 0, y = 12, width = 12, height = 6
+        properties = {
+          title = "Container restarts per workload", region = var.region, view = "timeSeries", stat = "Maximum", period = 60
+          metrics = [for w in local.workloads : [
+            local.ci_namespace, "pod_number_of_container_restarts", "ClusterName", var.cluster_name,
+            "Namespace", var.app_namespace, "PodName", w,
+          ]]
+        }
+      },
+      {
+        type = "alarm", x = 12, y = 12, width = 12, height = 6
+        properties = {
+          title = "Alarms"
+          alarms = concat(
+            [aws_cloudwatch_metric_alarm.node_cpu_high.arn, aws_cloudwatch_metric_alarm.node_memory_high.arn,
+            aws_cloudwatch_metric_alarm.failed_nodes.arn, aws_cloudwatch_metric_alarm.ollama_down.arn],
+            [for a in aws_cloudwatch_metric_alarm.container_restarts : a.arn],
+          )
+        }
+      },
+    ]
+  })
+}

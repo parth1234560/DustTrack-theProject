@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars (git-ignored) and adjust.
+environment = "dev"
+region      = "ap-south-1"
+
+# Restrict the Kubernetes API to your own public IP:  curl https://checkip.amazonaws.com
+cluster_endpoint_public_access_cidrs = ["203.0.113.10/32"]
+
+node_instance_types = ["m6i.xlarge"]
+node_desired_size   = 2
+
+alarm_email = "you@example.com"
