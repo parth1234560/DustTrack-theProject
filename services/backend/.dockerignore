@@ -1,0 +1,12 @@
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.venv
+*.db
+data/
+.env
+.env.*
+
+# Model weights and Ollama data never belong in an application image
+**/*.gguf
+**/.ollama
