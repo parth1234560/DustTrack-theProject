@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Render k8s/ for a real cluster: fill in account, region, certificate and image tag.
-#   AWS_ACCOUNT_ID=... AWS_REGION=... ACM_CERTIFICATE_ARN=... IMAGE_TAG=sha-abc1234 scripts/eks/render.sh > rendered.yaml
+#   AWS_ACCOUNT_ID=... AWS_REGION=... ACM_CERTIFICATE_ARN=... WAF_ACL_ARN=... IMAGE_TAG=sha-abc1234 scripts/eks/render.sh > rendered.yaml
 # CHANGE_CAUSE (optional) is recorded on every object and shows up in "kubectl rollout history".
 source "$(dirname "$0")/common.sh"
-: "${AWS_ACCOUNT_ID:?set AWS_ACCOUNT_ID}" "${AWS_REGION:?set AWS_REGION}" "${ACM_CERTIFICATE_ARN:?set ACM_CERTIFICATE_ARN}"
+: "${AWS_ACCOUNT_ID:?set AWS_ACCOUNT_ID}" "${AWS_REGION:?set AWS_REGION}" "${ACM_CERTIFICATE_ARN:?set ACM_CERTIFICATE_ARN}" "${WAF_ACL_ARN:?set WAF_ACL_ARN}"
 IMAGE_TAG="${IMAGE_TAG:-1.0.0}"
 CHANGE_CAUSE="${CHANGE_CAUSE:-deploy $IMAGE_TAG}"
 
@@ -15,6 +15,7 @@ out="$(build | sed -E \
   -e "s#<AWS_ACCOUNT_ID>#${AWS_ACCOUNT_ID}#g" \
   -e "s#<AWS_REGION>#${AWS_REGION}#g" \
   -e "s#<ACM_CERTIFICATE_ARN>#${ACM_CERTIFICATE_ARN}#g" \
+  -e "s#<WAF_ACL_ARN>#${WAF_ACL_ARN}#g" \
   -e "s#(/dusttrack-(frontend|backend|ai)):1\.0\.0\$#\1:${IMAGE_TAG}#")"
 
 if grep -qE '<[A-Z_]+>' <<<"$out"; then die "unreplaced placeholder: $(grep -oE '<[A-Z_]+>' <<<"$out" | sort -u | tr '\n' ' ')"; fi

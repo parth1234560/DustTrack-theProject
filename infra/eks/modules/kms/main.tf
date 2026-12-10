@@ -30,7 +30,10 @@ data "aws_iam_policy_document" "key" {
     condition {
       test     = "ArnLike"
       variable = "kms:EncryptionContext:aws:logs:arn"
-      values   = ["arn:aws:logs:${var.region}:${var.account_id}:log-group:/aws/containerinsights/${var.cluster_name}/*"]
+      values = [
+        "arn:aws:logs:${var.region}:${var.account_id}:log-group:/aws/containerinsights/${var.cluster_name}/*",
+        "arn:aws:logs:${var.region}:${var.account_id}:log-group:aws-waf-logs-${var.cluster_name}",
+      ]
     }
   }
 }

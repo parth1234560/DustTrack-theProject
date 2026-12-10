@@ -28,6 +28,11 @@ output "acm_certificate_arn" {
   value       = module.tls.certificate_arn
 }
 
+output "waf_web_acl_arn" {
+  description = "AWS WAF web ACL attached to the ALB"
+  value       = module.waf.web_acl_arn
+}
+
 output "efs_file_system_id" {
   value = module.storage.file_system_id
 }

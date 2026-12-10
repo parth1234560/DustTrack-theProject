@@ -94,8 +94,11 @@ module "eks" {
       }
 
       metadata_options = {
-        http_endpoint               = "enabled"
-        http_tokens                 = "required" # IMDSv2 only
+        http_endpoint = "enabled"
+        http_tokens   = "required" # IMDSv2 only
+        # 2 is required by the CloudWatch agent running in a container. App pods
+        # cannot reach the metadata service anyway: their egress NetworkPolicies
+        # deny 169.254.169.254 (k8s/networkpolicies.yaml).
         http_put_response_hop_limit = 2
       }
 

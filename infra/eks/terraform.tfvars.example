@@ -2,8 +2,14 @@
 environment = "dev"
 region      = "ap-south-1"
 
-# Restrict the Kubernetes API to your own public IP:  curl https://checkip.amazonaws.com
-cluster_endpoint_public_access_cidrs = ["203.0.113.10/32"]
+# Who may reach the Kubernetes API endpoint (every request is still authenticated
+# by IAM + EKS access entries). Choose ONE:
+#  a) Your IP only (most restrictive). The GitHub-hosted runners can then NOT
+#     reach the API, so deploy with scripts/eks/deploy.sh instead of CI:
+#       cluster_endpoint_public_access_cidrs = ["203.0.113.10/32"]   # curl https://checkip.amazonaws.com
+#  b) Open endpoint, IAM-authenticated - needed for the CI/CD deploy job
+#     (GitHub runner IPs are too many for the 40-CIDR limit):
+cluster_endpoint_public_access_cidrs = ["0.0.0.0/0"]
 
 node_instance_types = ["m6i.xlarge"]
 node_desired_size   = 2

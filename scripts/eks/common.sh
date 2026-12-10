@@ -16,6 +16,7 @@ load_outputs() {
   AWS_ACCOUNT_ID="${AWS_ACCOUNT_ID:-$(tf_out account_id)}"
   CLUSTER_NAME="${CLUSTER_NAME:-$(tf_out cluster_name)}"
   ACM_CERTIFICATE_ARN="${ACM_CERTIFICATE_ARN:-$(tf_out acm_certificate_arn)}"
+  WAF_ACL_ARN="${WAF_ACL_ARN:-$(tf_out waf_web_acl_arn)}"
   REGISTRY="$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
-  export AWS_REGION AWS_ACCOUNT_ID CLUSTER_NAME ACM_CERTIFICATE_ARN REGISTRY
+  export AWS_REGION AWS_ACCOUNT_ID CLUSTER_NAME ACM_CERTIFICATE_ARN WAF_ACL_ARN REGISTRY
 }
