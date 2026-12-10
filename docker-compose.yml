@@ -1,0 +1,185 @@
+# DustTrack: complete local application (4 containers).
+#
+#   frontend    React + Nginx            (the only port published to the LAN: 8080)
+#   backend     FastAPI + SQLite
+#   ai-service  FastAPI, calls Ollama over HTTP (no model, no Ollama binary inside)
+#   ollama      official ollama/ollama image + Qwen2.5-VL-3B-Instruct (Q4_K_M)
+#
+#   docker compose up --build -d --wait   # first start downloads the model once (~3.2 GB)
+#   docker compose down                   # stop (data AND the model volume are kept)
+#   docker compose down -v                # stop and DELETE local data and the model
+#
+# Startup order is enforced by health checks: ollama is healthy only after the
+# model is present -> ai-service -> backend -> frontend.
+# Optional settings come from a local .env file (copy .env.example). Nothing in
+# this file is a production secret. See docs/LOCAL_SETUP.md.
+
+name: dusttrack
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  frontend:
+    build:
+      context: ./services/frontend
+    image: dusttrack-frontend:${IMAGE_TAG:-local}
+    ports:
+      # The ONLY published port. Everything else is reachable only inside Docker.
+      - "${FRONTEND_PORT:-8080}:8080"
+    environment:
+      BACKEND_URL: http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - edge
+    restart: unless-stopped
+    stop_grace_period: 15s
+    logging: *default-logging
+    <<: *hardening
+    deploy:
+      resources:
+        limits: { cpus: "0.50", memory: 128M }
+
+  backend:
+    build:
+      context: ./services/backend
+    image: dusttrack-backend:${IMAGE_TAG:-local}
+    environment:
+      APP_ENV: local
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_PATH: /data/db/dusttrack.db
+      UPLOAD_DIR: /data/uploads
+      AI_SERVICE_URL: http://ai-service:8001
+      # CPU inference is slow: keep above the AI service's OLLAMA_TOTAL_DEADLINE_SECONDS (280).
+      AI_SERVICE_TIMEOUT_SECONDS: ${AI_SERVICE_TIMEOUT_SECONDS:-300}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      AUTH_MODE: local
+      # Empty AUTH_SECRET -> random per start (sessions end on restart).
+      AUTH_SECRET: ${AUTH_SECRET:-}
+      # Local demo accounts. Development-only defaults; override in .env.
+      DEMO_INSPECTOR_PASSWORD: ${DEMO_INSPECTOR_PASSWORD:-inspector-demo}
+      DEMO_SUPERVISOR_PASSWORD: ${DEMO_SUPERVISOR_PASSWORD:-supervisor-demo}
+      SEED_DEMO_DATA: "true"
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    volumes:
+      - dusttrack-db:/data/db
+      - dusttrack-uploads:/data/uploads
+    depends_on:
+      ai-service:
+        condition: service_healthy
+    networks:
+      - edge
+      - ai
+    read_only: true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped
+    stop_grace_period: 25s
+    logging: *default-logging
+    <<: *hardening
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+
+  ai-service:
+    build:
+      context: ./services/ai-service
+    image: dusttrack-ai:${IMAGE_TAG:-local}
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      AI_PROVIDER: ollama
+      # Compose service DNS name of the Ollama container (EKS uses http://ollama-inference:11434).
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5vl:3b-q4_K_M}
+      OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-240}
+      OLLAMA_TOTAL_DEADLINE_SECONDS: ${OLLAMA_TOTAL_DEADLINE_SECONDS:-280}
+      IMAGE_ROOT: /data/uploads
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+    volumes:
+      # Read-only: the AI service can read inspection photos but never modify them.
+      - dusttrack-uploads:/data/uploads:ro
+    depends_on:
+      ollama:
+        # "healthy" means the model is in the volume, not just that the container started.
+        condition: service_healthy
+    networks:
+      # Not on the "edge" network: the frontend cannot reach the AI service.
+      - ai
+      - inference
+    read_only: true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped
+    stop_grace_period: 25s
+    logging: *default-logging
+    <<: *hardening
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+
+  ollama:
+    # Official image, pinned. No custom image and no model baked into any image:
+    # the model is downloaded once into the "ollama-models" volume.
+    image: ollama/ollama:${OLLAMA_IMAGE_TAG:-0.40.21}
+    entrypoint: ["/bin/sh", "/opt/dusttrack/ensure-model.sh", "serve"]
+    environment:
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5vl:3b-q4_K_M}
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    volumes:
+      - ollama-models:/root/.ollama
+      # Same script as the Kubernetes initContainer (single source of truth).
+      - ./k8s/ollama/ensure-model.sh:/opt/dusttrack/ensure-model.sh:ro
+    ports:
+      # Loopback only, for local debugging (curl http://127.0.0.1:11435/api/tags).
+      # 11435, not 11434, so it never collides with an Ollama installed on Windows
+      # (which DustTrack does not use).
+      # Not reachable from the LAN. Containers use http://ollama:11434.
+      - "127.0.0.1:${OLLAMA_DEBUG_PORT:-11435}:11434"
+    networks:
+      - inference         # ai-service -> ollama
+      - ollama-egress     # model download from registry.ollama.ai
+    healthcheck:
+      # Healthy only when the configured model is present (pulled and verified).
+      test: ["CMD-SHELL", "ollama show \"$$OLLAMA_MODEL\" >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      # The first start downloads ~3.2 GB; allow up to 60 min before failures count.
+      start_period: 60m
+      start_interval: 5s
+    restart: unless-stopped
+    stop_grace_period: 20s
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits: { cpus: "${OLLAMA_CPUS:-6}", memory: "${OLLAMA_MEMORY:-6g}" }
+
+networks:
+  edge: {}                        # frontend <-> backend
+  ai: { internal: true }          # backend <-> ai-service (no internet egress)
+  inference: { internal: true }   # ai-service <-> ollama (no internet egress)
+  ollama-egress: {}               # ollama only: outbound for model pulls
+
+volumes:
+  dusttrack-db: {}
+  dusttrack-uploads: {}
+  # Persistent model store: survives restarts and "docker compose down" (not "down -v").
+  ollama-models: {}
