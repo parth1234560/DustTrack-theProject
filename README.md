@@ -4,7 +4,7 @@
 
 Municipal inspectors photograph road segments. A self-hosted vision-language model (Qwen2.5-VL-3B-Instruct, Q4_K_M, served by Ollama) gives a *visual* assessment of visible dust and debris. A transparent business rule turns that assessment into a 0–100 cleaning priority, and supervisors review, confirm and prioritise.
 
-> **Project phase:** UC07 *Microservice Deployment on Amazon EKS*. The application, its three container images and a four-container Docker Compose environment (frontend, backend, AI service, Ollama) are implemented and tested locally. **Kubernetes manifests for EKS are prepared and validated offline only; nothing has been deployed to EKS and no images have been pushed to ECR.** See [docs/EKS_DEPLOYMENT.md](docs/EKS_DEPLOYMENT.md).
+> **Project phase:** UC07 *Microservice Deployment on Amazon EKS*. The application, its three container images and a four-container Docker Compose environment (frontend, backend, AI service, Ollama) are implemented and tested locally. The images are published to Amazon ECR. The EKS platform (Terraform), Kubernetes manifests, CI/CD pipeline and operator scripts are written and validated offline; **the EKS cluster has not been created yet.** See [docs/UC07_SUBMISSION.md](docs/UC07_SUBMISSION.md) and [docs/EKS_DEPLOYMENT.md](docs/EKS_DEPLOYMENT.md).
 
 ---
 
@@ -67,7 +67,9 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Backend | Python 3.13, FastAPI, Pydantic v2, SQLite (WAL), Pillow (image validation), PyJWT, httpx |
 | AI service | Python 3.13, FastAPI, httpx → Ollama `/api/chat` |
 | Model | Qwen2.5-VL-3B-Instruct, GGUF Q4_K_M (`qwen2.5vl:3b-q4_K_M`, about 3.2 GB) on the official Ollama image |
-| Containers | Multi-stage Dockerfiles, non-root users, Docker Compose v2; Kubernetes manifests with Kustomize (prepared for EKS) |
+| Containers | Multi-stage Dockerfiles, non-root users, Docker Compose v2 |
+| AWS / Kubernetes | Terraform (EKS, VPC, ECR, IAM/IRSA, KMS, EFS, Secrets Manager, ACM, CloudWatch), Kubernetes manifests with Kustomize, kubectl, Helm (cluster add-ons only), External Secrets, AWS Load Balancer Controller |
+| CI/CD and security | GitHub Actions with OIDC, Trivy, Checkov, kubeconform, actionlint |
 | Tests | Pytest + FastAPI TestClient, `httpx.MockTransport`, stdlib end-to-end smoke test, headless-browser UI check, kubeconform and an offline manifest validator |
 
 ## 5. API communication flow
@@ -160,35 +162,48 @@ services/
   frontend/      React app, Nginx config, Dockerfile
   backend/       dusttrack_backend/{core,models,schemas,repositories,services,routes}, tests/, Dockerfile
   ai-service/    dusttrack_ai/ (ollama, providers, prompt, schemas, config), tests/, tests_live/, Dockerfile
-k8s/             Kustomize base for EKS: Deployments, Services, PVCs, ConfigMap, NetworkPolicies,
-                 ollama/ensure-model.sh (model init script, shared with Compose), *.example.yaml
+k8s/             Kubernetes manifests: Deployments, Services, PVCs, HPA, Ingress, NetworkPolicies,
+                 ExternalSecret, ConfigMap, ollama/ensure-model.sh (model init, shared with Compose)
+infra/eks/       Terraform for the AWS platform (modules: network, ecr, cicd, kms, secrets, cluster,
+                 storage, tls, platform, monitoring)
+scripts/eks/     up.sh, deploy.sh, render.sh, demo.sh, down.sh
+.github/workflows/  pipeline.yml (CI/CD), rollback.yml, infra.yml (+ legacy terraform.yml)
 docker-compose.yml, .env.example, .dockerignore
 tests/integration/, tests/e2e/, tests/k8s/validate_manifests.py, scripts/run-tests.sh
 docs/            Audit, architecture, API, setup, AI inference, Docker, EKS, decisions, implementation report
 backend/, frontend/, infra/terraform/   Legacy serverless MVP (kept for reference, untouched)
 ```
 
-## 11. AWS EKS deployment (prepared, not deployed)
+## 11. AWS EKS deployment (UC07)
 
-| UC07 requirement | Status |
-| --- | --- |
-| Images in ECR with version tags | Build, tag, login and push commands documented with placeholders in [docs/EKS_DEPLOYMENT.md](docs/EKS_DEPLOYMENT.md). **Not pushed.** |
-| Deployments and Services | Four Deployments (frontend, backend, ai-service, ollama) and ClusterIP Services in [k8s/](k8s/); only the frontend is meant to be exposed, via the example ALB Ingress |
-| Model storage | `ollama-models` PVC (gp3, 20 Gi); the initContainer pulls the model only if missing |
-| Probes and resources | Startup, readiness and liveness probes and CPU/memory requests and limits on every container; node sizing in the EKS guide |
-| Config and secrets | `dusttrack-config` ConfigMap; `secrets.example.yaml` as a template (real Secret created by hand, never committed) |
-| Network isolation | NetworkPolicies: default deny; frontend ← anyone, backend ← frontend, AI ← backend, Ollama ← AI only |
-| Verified | Offline only: `kubectl kustomize` render, kubeconform (strict, Kubernetes 1.32) and `tests/k8s/validate_manifests.py`. **No cluster was accessed; EKS deployment is not verified.** |
+| UC07 requirement | Implementation | Status |
+| --- | --- | --- |
+| EKS cluster + managed node group | Terraform `infra/eks` (EKS 1.36, 2 × m6i.xlarge, 2 AZs) | Written, validated; not applied |
+| Images in ECR | `dusttrack-{frontend,backend,ai}:1.0.0`; pipeline pushes `sha-<commit>` | **Pushed** |
+| Deployment / Service / Ingress | `k8s/`; HTTPS ALB Ingress for the frontend only | Validated offline |
+| HPA and probes | HPA for frontend and ai-service; probes on every container | Validated offline |
+| Rolling update and rollback | `scripts/eks/demo.sh rollout|rollback`; pipeline auto-rollback; `rollback.yml` | Written |
+| Monitoring | Container Insights, dashboard, alarms → SNS | Written |
+
+```bash
+scripts/eks/up.sh            # Terraform (~20 min, billing starts)
+scripts/eks/deploy.sh        # app onto the cluster
+scripts/eks/demo.sh ...      # rollout, rollback, HPA, self-healing
+scripts/eks/down.sh          # destroy everything + clean-up evidence
+```
+
+Approximate cost while running: USD 0.65 per hour. Details, architecture diagram, rubric mapping and demo runbook: [docs/UC07_SUBMISSION.md](docs/UC07_SUBMISSION.md).
 
 ## 12. Documentation
 
+- [docs/UC07_SUBMISSION.md](docs/UC07_SUBMISSION.md): **UC07 submission**: architecture, Well-Architected, rubric evidence, cost, demo runbook
 - [docs/PROJECT_AUDIT.md](docs/PROJECT_AUDIT.md): audit of the original repository
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): services, data model, workflow, security
 - [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md): REST reference
 - [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md): setup, configuration, troubleshooting
 - [docs/AI_INFERENCE_ARCHITECTURE.md](docs/AI_INFERENCE_ARCHITECTURE.md): Ollama + Qwen2.5-VL, model initialisation, storage, request lifecycle
 - [docs/AI_INTEGRATION.md](docs/AI_INTEGRATION.md): prompt, output schema, validation, error mapping
-- [docs/EKS_DEPLOYMENT.md](docs/EKS_DEPLOYMENT.md): ECR, node sizing, manifests, deployment steps (prepared, not deployed)
+- [docs/EKS_DEPLOYMENT.md](docs/EKS_DEPLOYMENT.md): Terraform, deploy, CI/CD setup, demos, tear-down
 - [docs/DOCKER_GUIDE.md](docs/DOCKER_GUIDE.md): images, Compose, hardening
 - [docs/DEVELOPMENT_DECISIONS.md](docs/DEVELOPMENT_DECISIONS.md): why things are the way they are
 - [docs/IMPLEMENTATION_REPORT.md](docs/IMPLEMENTATION_REPORT.md): implementation report and test results

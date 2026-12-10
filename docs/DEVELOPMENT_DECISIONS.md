@@ -101,3 +101,13 @@ Terraform, EKS, ECR, Kubernetes manifests, HPA, Ingress, CI/CD deployment, Secre
 * **Storage:** models on an EBS gp3 RWO PVC (hence a single Ollama replica and the `Recreate` strategy); uploads on EFS RWX because backend and AI pods read and write the same photos; SQLite on gp3 RWO with one backend replica.
 * **Not deployed:** the manifests were validated offline only (kustomize render, kubeconform strict, a custom validator). No cluster, ECR repository or AWS resource was touched.
 
+### D18. EKS toolchain chosen against the UC07 rubric
+
+* **Terraform for all AWS resources** (rubric criterion 3: no console setup, modular, remote state, repeatable create and destroy). New stack `infra/eks`, separate state key in the existing S3 bucket; the legacy `infra/terraform` is untouched. The ECR repositories created earlier with the CLI are adopted with `import` blocks.
+* **Plain manifests + kubectl for the application, not a Helm chart.** UC07 asks for "Deployment, Service and Ingress manifests" and "rolling update and rollback with kubectl". Helm is used only where it is the standard installation method: the AWS Load Balancer Controller and External Secrets (installed by Terraform).
+* **GitHub Actions, not Argo CD.** Commit-triggered build/test/deploy with rollback satisfies criterion 4. Argo CD would add about 1.5 GB RAM next to Ollama and earns no additional marks here; the manifests could be handed to Argo CD later unchanged.
+* **Module/provider versions:** the newest releases of the previous major versions (EKS module 20.37, VPC 5.21, IAM 5.60, AWS provider 5.100), whose inputs are stable and well documented; upgrading to the current majors is a separate change.
+* **TLS without a domain:** a self-signed certificate imported into ACM (encryption in transit; browser warning). Replace with an ACM-issued certificate when a domain exists.
+* **No AWS keys in CI:** GitHub OIDC role limited to this repository's deployment branches, ECR push and `eks:DescribeCluster`; inside the cluster it is bound to the `edit` role of the `dusttrack` namespace only.
+* **HPA scope:** frontend and ai-service only; the backend (SQLite) and Ollama (RWO model volume) are deliberately single-replica, see UC07_SUBMISSION.md §2.
+

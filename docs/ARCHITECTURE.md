@@ -135,6 +135,7 @@ Worked examples (age 0, unit-tested): HIGH + ARTERIAL = **85 HIGH** · MEDIUM + 
 | AI `LocalImageSource` | S3 image source (AI reads the object by key) | New source class; same `image_reference` contract |
 | Local auth adapter | Cognito JWT verification (JWKS) | New auth service implementing `authenticate` / `resolve_token` |
 | Compose networks | Kubernetes Services + NetworkPolicy; AI service and Ollama ClusterIP only | **Prepared** in `k8s/` (not deployed) |
-| Nginx `/api` proxy | Keep the Nginx proxy behind an ALB Ingress for the frontend | **Prepared**: `k8s/ingress.example.yaml` |
-| Env vars | ConfigMap `dusttrack-config` + Secret `dusttrack-secrets` (optionally synced from Secrets Manager) | **Prepared** |
+| Nginx `/api` proxy | Keep the Nginx proxy behind an HTTPS ALB Ingress for the frontend | **Prepared**: `k8s/ingress.yaml` |
+| Env vars | ConfigMap `dusttrack-config` + Secret `dusttrack-secrets` synced from Secrets Manager (External Secrets) | **Prepared** |
+| Infrastructure | Terraform `infra/eks` (VPC, EKS, ECR, IAM, KMS, EFS, CloudWatch) | **Prepared** (not applied) |
 | `ollama-models` volume | PVC `ollama-models` (EBS gp3) + initContainer running the same script | **Prepared** |
