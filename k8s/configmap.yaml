@@ -1,6 +1,6 @@
 # Non-sensitive configuration shared by the DustTrack Deployments.
 # Secrets (AUTH_SECRET, INTERNAL_API_TOKEN, demo passwords) live in the
-# "dusttrack-secrets" Secret; see secrets.example.yaml.
+# "dusttrack-secrets" Secret, synced from AWS Secrets Manager (external-secrets.yaml).
 apiVersion: v1
 kind: ConfigMap
 metadata:

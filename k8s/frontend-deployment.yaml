@@ -6,7 +6,12 @@ metadata:
     app.kubernetes.io/name: frontend
     app.kubernetes.io/component: web
 spec:
-  replicas: 2
+  # replicas are owned by the HorizontalPodAutoscaler (hpa.yaml); not set here so
+  # "kubectl apply" never resets a scaled-out Deployment.
+  revisionHistoryLimit: 5   # kept for "kubectl rollout undo"
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }   # zero-downtime rolling update
   selector:
     matchLabels:
       app.kubernetes.io/name: frontend
@@ -49,7 +54,7 @@ spec:
             capabilities: { drop: ["ALL"] }
 ---
 # ClusterIP; publish it through the AWS Load Balancer Controller with
-# ingress.example.yaml (frontend ONLY). Ollama/AI/backend are never exposed.
+# ingress.yaml (frontend ONLY). Ollama/AI/backend are never exposed.
 apiVersion: v1
 kind: Service
 metadata:

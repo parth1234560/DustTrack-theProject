@@ -2,7 +2,7 @@
 # - dusttrack-db: SQLite file. ReadWriteOnce (EBS gp3) -> exactly ONE backend pod.
 # - dusttrack-uploads: inspection photos. Written by the backend, READ by the AI
 #   pods (images are passed by reference), so it must be ReadWriteMany: Amazon EFS
-#   (EFS CSI driver, "efs-sc" StorageClass; see storageclasses.example.yaml).
+#   (EFS CSI driver, "efs-sc" StorageClass; created by Terraform: infra/eks/modules/platform).
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

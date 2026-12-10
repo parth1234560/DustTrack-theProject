@@ -35,9 +35,13 @@ if command -v kubectl >/dev/null 2>&1; then
 else
   MSYS_NO_PATHCONV=1 docker run --rm -v "$ROOT/k8s:/k8s:ro" registry.k8s.io/kustomize/kustomize:v5.5.0 build /k8s > "$OUT/rendered.yaml"
 fi
-MSYS_NO_PATHCONV=1 docker run --rm -v "$HOST_OUT:/out:ro" -v "$ROOT/k8s:/k8s:ro" ghcr.io/yannh/kubeconform:v0.6.7 \
+# Custom resources (ExternalSecret, SecretStore) are validated against the
+# community CRD schema catalog.
+MSYS_NO_PATHCONV=1 docker run --rm -v "$HOST_OUT:/out:ro" ghcr.io/yannh/kubeconform:v0.6.7 \
   -strict -summary -kubernetes-version 1.32.0 \
-  /out/rendered.yaml /k8s/secrets.example.yaml /k8s/ingress.example.yaml /k8s/storageclasses.example.yaml
+  -schema-location default \
+  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+  /out/rendered.yaml
 MSYS_NO_PATHCONV=1 docker run --rm -v "$ROOT:/repo:ro" -v "$HOST_OUT:/out:ro" -w /repo python:3.13-slim \
-  sh -c "pip install -q --disable-pip-version-check --root-user-action=ignore pyyaml==6.0.4 && python tests/k8s/validate_manifests.py /out/rendered.yaml k8s/secrets.example.yaml docker-compose.yml"
+  sh -c "pip install -q --disable-pip-version-check --root-user-action=ignore pyyaml==6.0.4 && python tests/k8s/validate_manifests.py /out/rendered.yaml docker-compose.yml"
 echo "All checks passed."

@@ -1,11 +1,12 @@
 """Offline structural validation of the rendered Kubernetes manifests.
 
     kubectl kustomize k8s > rendered.yaml          # offline, no cluster access
-    python tests/k8s/validate_manifests.py rendered.yaml k8s/secrets.example.yaml docker-compose.yml
+    python tests/k8s/validate_manifests.py rendered.yaml docker-compose.yml
 
 Checks the cross-references that schema validation cannot: selectors, ports,
 PVC/ConfigMap/Secret references, resources, probes, Ollama initialisation and
-that Ollama is never exposed publicly. Exit code 0 = all checks passed.
+that only the frontend is exposed (HTTPS ALB Ingress) and Ollama never is,
+HPA targets, and that secrets come from AWS Secrets Manager. Exit code 0 = all checks passed.
 Requires PyYAML.
 """
 
@@ -44,7 +45,7 @@ def mem(value) -> float:
     return float(match.group(1)) * units.get(match.group(2) or "", 1)
 
 
-def main(rendered_path, secret_example_path, compose_path) -> int:
+def main(rendered_path, compose_path) -> int:
     docs = load(rendered_path)
     by_kind: dict[str, dict[str, dict]] = {}
     for doc in docs:
@@ -53,14 +54,15 @@ def main(rendered_path, secret_example_path, compose_path) -> int:
     services = by_kind.get("Service", {})
     pvcs = by_kind.get("PersistentVolumeClaim", {})
     configmaps = by_kind.get("ConfigMap", {})
-    secret_keys = set(load(secret_example_path)[0]["stringData"])
+    external = by_kind.get("ExternalSecret", {}).get("dusttrack-secrets", {})
+    secret_keys = {d["secretKey"] for d in external.get("spec", {}).get("data", [])}
     app_config = configmaps["dusttrack-config"]["data"]
 
     print("Topology")
     check("exactly four Deployments (frontend, backend, ai-service, ollama)",
           set(deployments) == {"frontend", "backend", "ai-service", "ollama"}, str(sorted(deployments)))
-    check("every object is namespaced to dusttrack",
-          all(d["metadata"].get("namespace") == "dusttrack" for d in docs if d["kind"] != "Namespace"))
+    check("every object is namespaced to dusttrack (namespace itself is created by Terraform)",
+          all(d["metadata"].get("namespace") == "dusttrack" for d in docs) and "Namespace" not in by_kind)
 
     print("Selectors and ports")
     for name, dep in deployments.items():
@@ -86,7 +88,18 @@ def main(rendered_path, secret_example_path, compose_path) -> int:
           and [p["port"] for p in ollama_svc["spec"]["ports"]] == [11434])
     check("no LoadBalancer/NodePort Service anywhere",
           all(s["spec"].get("type", "ClusterIP") == "ClusterIP" for s in services.values()))
-    check("no Ingress in the applied manifests", "Ingress" not in by_kind)
+    ingresses = by_kind.get("Ingress", {})
+    backends = [p["backend"]["service"]["name"] for ing in ingresses.values()
+                for rule in ing["spec"]["rules"] for p in rule["http"]["paths"]]
+    annotations = ingresses.get("dusttrack", {}).get("metadata", {}).get("annotations", {})
+    cert_arn = annotations.get("alb.ingress.kubernetes.io/certificate-arn", "")
+    check("one Ingress, routing only to the frontend", list(ingresses) == ["dusttrack"] and set(backends) == {"frontend"})
+    check("Ingress: internet-facing ALB, HTTPS 443 with ACM certificate, HTTP redirected",
+          ingresses.get("dusttrack", {}).get("spec", {}).get("ingressClassName") == "alb"
+          and annotations.get("alb.ingress.kubernetes.io/scheme") == "internet-facing"
+          and '"HTTPS": 443' in annotations.get("alb.ingress.kubernetes.io/listen-ports", "")
+          and annotations.get("alb.ingress.kubernetes.io/ssl-redirect") == "443"
+          and (cert_arn == "<ACM_CERTIFICATE_ARN>" or cert_arn.startswith("arn:aws:acm:")))
     policy = by_kind.get("NetworkPolicy", {}).get("ollama-from-ai-only")
     sources = [f["podSelector"]["matchLabels"] for rule in (policy or {}).get("spec", {}).get("ingress", [])
                for f in rule.get("from", [])]
@@ -94,6 +107,29 @@ def main(rendered_path, secret_example_path, compose_path) -> int:
     check("NetworkPolicy: default deny ingress", "default-deny-ingress" in by_kind.get("NetworkPolicy", {}))
     check("AI uses http://ollama-inference:11434", app_config.get("OLLAMA_BASE_URL") == "http://ollama-inference:11434")
     check("AI_PROVIDER is ollama", app_config.get("AI_PROVIDER") == "ollama")
+
+    print("Autoscaling and rollout")
+    hpas = by_kind.get("HorizontalPodAutoscaler", {})
+    check("HPA for frontend and ai-service only", set(hpas) == {"frontend", "ai-service"}, str(sorted(hpas)))
+    for name, hpa in hpas.items():
+        target = hpa["spec"]["scaleTargetRef"]["name"]
+        check(f"HPA {name}: targets an existing Deployment", target in deployments)
+        check(f"HPA {name}: min >= 2, max > min, CPU target",
+              2 <= hpa["spec"]["minReplicas"] < hpa["spec"]["maxReplicas"]
+              and any(m["resource"]["name"] == "cpu" for m in hpa["spec"]["metrics"]))
+        if target in deployments:
+            dep = deployments[target]["spec"]
+            check(f"{target}: no fixed replicas (owned by HPA)", "replicas" not in dep)
+            check(f"{target}: zero-downtime RollingUpdate (maxUnavailable 0)",
+                  dep.get("strategy", {}).get("type") == "RollingUpdate"
+                  and dep["strategy"]["rollingUpdate"].get("maxUnavailable") == 0)
+    print("Secrets")
+    store = by_kind.get("SecretStore", {}).get("aws-secrets-manager", {})
+    check("SecretStore uses AWS Secrets Manager", store.get("spec", {}).get("provider", {}).get("aws", {}).get("service") == "SecretsManager")
+    check("ExternalSecret creates dusttrack-secrets from that store",
+          external.get("spec", {}).get("target", {}).get("name") == "dusttrack-secrets"
+          and external["spec"]["secretStoreRef"]["name"] == "aws-secrets-manager")
+    check("no plain Secret object in the manifests", "Secret" not in by_kind)
 
     print("References")
     for name, dep in deployments.items():
@@ -177,4 +213,4 @@ def main(rendered_path, secret_example_path, compose_path) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(*sys.argv[1:4]))
+    sys.exit(main(*sys.argv[1:3]))

@@ -1,0 +1,42 @@
+# Horizontal Pod Autoscalers (metrics from the EKS metrics-server add-on).
+#
+# Scaled: frontend and ai-service (stateless).
+# Not scaled, by design:
+#   backend  - SQLite on a ReadWriteOnce volume allows one writer (single replica).
+#   ollama   - one model volume (RWO) per pod; scale by adding Ollama Deployments/GPU nodes.
+# The AI service's real throughput is bounded by Ollama, so its HPA mainly adds
+# availability and request concurrency.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: frontend
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: frontend }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 60 } }
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies: [{ type: Pods, value: 2, periodSeconds: 30 }]
+    scaleDown:
+      stabilizationWindowSeconds: 120   # short, so scale-in is visible during the demo
+      policies: [{ type: Pods, value: 1, periodSeconds: 60 }]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ai-service
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: ai-service }
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 60 } }
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
+      policies: [{ type: Pods, value: 1, periodSeconds: 60 }]

@@ -1,0 +1,34 @@
+# Public entry point: an internet-facing Application Load Balancer created by the
+# AWS Load Balancer Controller (installed by Terraform). Only the FRONTEND is
+# published; /api traffic is proxied by the frontend's Nginx to the backend.
+# The AI service and Ollama are never reachable from outside.
+#
+# TLS: HTTPS on 443 with an ACM certificate. There is no domain for this project,
+# so Terraform imports a self-signed certificate into ACM (infra/eks/modules/tls);
+# browsers show a warning, but traffic is encrypted in transit. HTTP 80 redirects
+# to HTTPS. <ACM_CERTIFICATE_ARN> is filled in by scripts/eks/render.sh.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dusttrack
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/certificate-arn: <ACM_CERTIFICATE_ARN>
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=120,routing.http.drop_invalid_header_fields.enabled=true
+    alb.ingress.kubernetes.io/tags: Project=dusttrack,UseCase=UC07,ManagedBy=aws-load-balancer-controller
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port: { number: 80 }

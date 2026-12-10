@@ -1,7 +1,7 @@
 # Persistent model store for Ollama (~3.2 GB model + manifests; 20 GiB leaves
 # room for an updated model tag). ReadWriteOnce on EBS gp3: one Ollama pod.
 # Requires the Amazon EBS CSI driver and a "gp3" StorageClass
-# (see storageclasses.example.yaml).
+# (created by Terraform: infra/eks/modules/platform).
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
