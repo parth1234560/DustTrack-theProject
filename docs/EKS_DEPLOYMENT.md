@@ -70,6 +70,7 @@ In GitHub → Settings → Secrets and variables → Actions → **Variables** (
 | --- | --- |
 | `AWS_DEPLOY_ROLE_ARN` | `terraform -chdir=infra/eks output -raw github_actions_role_arn` |
 | `ACM_CERTIFICATE_ARN` | `terraform -chdir=infra/eks output -raw acm_certificate_arn` |
+| `WAF_ACL_ARN` | `terraform -chdir=infra/eks output -raw waf_web_acl_arn` |
 | `EKS_CLUSTER_NAME` | `dusttrack-dev` |
 | `EKS_DEPLOY_ENABLED` | `true` (set to `false` after `down.sh`) |
 
@@ -160,7 +161,7 @@ Deletes the app first (so the controllers remove the ALB, EBS volumes and EFS ac
 
 ## 11. Validation performed (offline)
 
-* `terraform validate` against the pinned providers and modules; Checkov on Terraform: 89 passed, 0 failed (19 documented skips).
-* `kubectl kustomize k8s` → kubeconform strict (Kubernetes 1.32 schemas + CRD catalog): 23 resources valid; Checkov on the rendered manifests: 355 passed (accepted findings in UC07_SUBMISSION.md §7); `tests/k8s/validate_manifests.py`: 87 checks.
+* `terraform validate` against the pinned providers and modules; Checkov on Terraform: 101 passed, 0 failed (20 documented skips).
+* `kubectl kustomize k8s` → kubeconform strict (Kubernetes 1.32 schemas + CRD catalog): 30 resources valid; Checkov on the rendered manifests: 355 passed (accepted findings in UC07_SUBMISSION.md §7); `tests/k8s/validate_manifests.py`: 91 checks.
 * `scripts/eks/render.sh` tested with sample values (all placeholders replaced); ShellCheck on the scripts; actionlint on all workflows.
 * Not yet run: `terraform plan/apply`, a deployment to a real cluster, the pipeline on GitHub.

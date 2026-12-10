@@ -25,7 +25,7 @@ The platform team wants to evaluate Kubernetes on AWS with **self-healing, scali
 | EC2 (node group) | Managed node group, 2× m6i.xlarge in private subnets, encrypted gp3 root volumes, IMDSv2 |
 | VPC | 2 AZs, public + private subnets, NAT gateway, flow logs, locked-down default SG |
 | IAM | IRSA role per controller, GitHub OIDC role for CI/CD, EKS access entries, namespace-scoped RBAC |
-| Elastic Load Balancing | Internet-facing ALB from the Ingress (AWS Load Balancer Controller), HTTPS, HTTP→HTTPS redirect |
+| Elastic Load Balancing | Internet-facing ALB from the Ingress (AWS Load Balancer Controller), HTTPS, HTTP→HTTPS redirect, AWS WAF attached |
 | CloudWatch Container Insights | `amazon-cloudwatch-observability` add-on, dashboard, alarms → SNS e-mail |
 
 ## 2. Architecture
@@ -163,8 +163,9 @@ Verify with the [AWS Pricing Calculator](https://calculator.aws/) before the dem
 | NAT gateway | 1 (+ data processed) | ~0.06 |
 | Application Load Balancer | 1 (+ LCUs) | ~0.03 |
 | EBS gp3 | 2×50 GB nodes + 25 GB PVCs | ~0.02 |
+| AWS WAF (web ACL + 3 managed rule groups, prorated) | 1 | ~0.012 |
 | EFS, KMS, Secrets Manager, CloudWatch logs/metrics, ECR storage | small | ~0.03 |
-| **Total while running** | | **≈ 0.65 / hour** |
+| **Total while running** | | **≈ 0.66 / hour** |
 
 * One demo day (about 8 hours): **about USD 5–6**. Left running for a month: **about USD 470**, so destroy after use.
 * Biggest one-off data cost: the first model download (3.2 GB) through the NAT gateway, about USD 0.20.
@@ -179,12 +180,16 @@ Verify with the [AWS Pricing Calculator](https://calculator.aws/) before the dem
 | Secrets | AWS Secrets Manager, KMS-encrypted, synced by External Secrets; never in Git |
 | Encryption at rest | KMS: EKS secrets (own key), Secrets Manager, EFS, Container Insights logs; EBS gp3 encrypted; ECR AES-256; S3 state encrypted |
 | Encryption in transit | HTTPS at the ALB (TLS 1.2/1.3 policy), HTTP redirected |
-| Network | Nodes in private subnets; Kubernetes API restricted by CIDR; NetworkPolicies (default deny); only the frontend is exposed; flow logs |
+| Edge protection | AWS WAF on the ALB: Amazon IP reputation list, known bad inputs, core rule set (photo-upload path exempted from its 8 KB body rule only), rate limit per IP; WAF logs KMS-encrypted with `Authorization`/`Cookie` redacted |
+| Network | Nodes in private subnets; NetworkPolicies deny **ingress and egress** by default, each service may call only its next hop, only Ollama may reach the internet (HTTPS, private ranges and instance metadata excluded); only the frontend is exposed; VPC flow logs; Kubernetes API authenticated by IAM, optionally CIDR-restricted (see trade-off below) |
 | Workloads | Pod Security Admission (`baseline` enforced, `restricted` warned); non-root app containers, dropped capabilities, read-only root FS (backend, AI) |
-| Scanning | Trivy (secrets, dependencies, images: CRITICAL blocks the push), Checkov (Terraform: 89 passed / 0 failed; Kubernetes: 355 passed), ECR scan on push |
+| Supply chain | GitHub Actions pinned to commit SHAs, checkout without persisted token, least `permissions:` per job, Dependabot for actions, images, pip, npm and Terraform; OIDC trust limited to the deployment branches and the `eks-dev` environment (add a required reviewer to gate deploys) |
+| Scanning | Trivy (secrets, dependencies, images: CRITICAL blocks the push), Checkov on Terraform and on the rendered Kubernetes manifests, ECR scan on push |
 
 **Accepted findings (documented, not ignored):**
 * *Terraform:* module sources pinned by exact version, not commit hash; ECR uses AES-256 instead of KMS (switching would recreate the repositories); 7-day log retention (cost); no automatic rotation of the JWT signing key (it would sign everyone out).
+* *EKS API endpoint:* public but IAM-authenticated, because GitHub-hosted runners have too many IP ranges to allow-list (40-CIDR limit). Stricter option: your IP only and deploy with `scripts/eks/deploy.sh`, or a self-hosted runner inside the VPC with a private-only endpoint.
+* *IMDS hop limit 2* (required by the CloudWatch agent); app pods are blocked from the metadata service by NetworkPolicy.
 * *Kubernetes:* the official Ollama image runs as root with a writable filesystem; the Nginx frontend renders its config at start (writable FS, UID 101); app secrets are read from environment variables; images are referenced by immutable tag rather than digest.
 
 ## 8. Version control and branching
