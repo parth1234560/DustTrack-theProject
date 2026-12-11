@@ -82,6 +82,11 @@ module "eks" {
     amazon-cloudwatch-observability = {
       most_recent              = true
       service_account_role_arn = module.cloudwatch_irsa.iam_role_arn
+      # Referencing the pre-created log groups orders this add-on after them
+      # (otherwise the agent creates them without retention or KMS). A plain
+      # reference instead of a module depends_on, which would defer every data
+      # source in this module and force IAM/access-entry replacements.
+      tags = { ContainerInsightsLogGroups = tostring(length(var.container_insights_log_groups)) }
     }
   }
 

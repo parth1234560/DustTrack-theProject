@@ -61,3 +61,11 @@ output "cognito_user_pool_id" {
 output "cognito_client_id" {
   value = module.cognito.client_id
 }
+
+output "cloudtrail_bucket" {
+  value = module.governance.trail_bucket
+}
+
+output "budget_name" {
+  value = module.governance.budget_name
+}

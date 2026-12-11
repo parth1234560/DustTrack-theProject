@@ -152,3 +152,9 @@ variable "demo_passwords" {
   default     = {}
   sensitive   = true
 }
+
+variable "monthly_budget_usd" {
+  description = "Monthly AWS cost budget (USD); e-mail alerts to alarm_email at 50/80/100 % and on forecast"
+  type        = number
+  default     = 50
+}

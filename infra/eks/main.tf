@@ -116,7 +116,7 @@ module "cluster" {
 
   # Container Insights log groups (with retention) must exist before the
   # CloudWatch agent add-on starts, or the agent creates them without retention.
-  depends_on = [module.monitoring]
+  container_insights_log_groups = module.monitoring.log_group_names
 }
 
 module "storage" {
@@ -168,4 +168,14 @@ module "monitoring" {
   app_namespace = var.app_namespace
   alarm_email   = var.alarm_email
   kms_key_arn   = module.kms.key_arn
+}
+
+module "governance" {
+  source = "./modules/governance"
+
+  name               = local.name
+  region             = var.region
+  kms_key_arn        = module.kms.key_arn
+  alert_email        = var.alarm_email
+  monthly_budget_usd = var.monthly_budget_usd
 }

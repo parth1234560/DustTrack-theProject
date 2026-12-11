@@ -57,3 +57,8 @@ variable "app_kms_key_arn" {
   description = "KMS key that encrypts the application secret"
   type        = string
 }
+
+variable "container_insights_log_groups" {
+  description = "Names of the Container Insights log groups created beforehand (module monitoring)"
+  type        = list(string)
+}
