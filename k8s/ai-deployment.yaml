@@ -57,6 +57,10 @@ spec:
               valueFrom: { configMapKeyRef: { name: dusttrack-config, key: OLLAMA_TOTAL_DEADLINE_SECONDS } }
             - name: OLLAMA_KEEP_ALIVE
               valueFrom: { configMapKeyRef: { name: dusttrack-config, key: OLLAMA_KEEP_ALIVE } }
+            - name: OLLAMA_IMAGE_MAX_SIDE
+              valueFrom: { configMapKeyRef: { name: dusttrack-config, key: OLLAMA_IMAGE_MAX_SIDE } }
+            - name: OLLAMA_NUM_THREAD
+              valueFrom: { configMapKeyRef: { name: dusttrack-config, key: OLLAMA_NUM_THREAD } }
             - name: IMAGE_ROOT
               valueFrom: { configMapKeyRef: { name: dusttrack-config, key: IMAGE_ROOT } }
             - name: LOG_LEVEL

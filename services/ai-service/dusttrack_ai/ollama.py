@@ -24,10 +24,12 @@ Failure mapping (never a fake result):
 from __future__ import annotations
 
 import base64
+import io
 import logging
 import time
 
 import httpx
+from PIL import Image, ImageOps
 
 from .config import Settings
 from .prompt import SYSTEM_PROMPT, build_user_prompt
@@ -35,6 +37,31 @@ from .providers import ProviderError, ProviderResult, parse_model_output
 from .schemas import ModelAssessment
 
 logger = logging.getLogger(__name__)
+
+# Same bomb guard as the backend; it has already validated the upload.
+Image.MAX_IMAGE_PIXELS = 40_000_000
+
+
+def downscale_image(image: bytes, max_side: int) -> bytes:
+    """Shrink the photo so its longest side is at most ``max_side`` pixels.
+
+    Keeps the request to Ollama small (Ollama itself rescales every image to a
+    fixed token budget, so this does not change inference time). Returns the original
+    bytes when no shrinking is needed (or when ``max_side`` is 0). EXIF
+    orientation is applied so the model sees the photo upright.
+    """
+    if max_side <= 0:
+        return image
+    with Image.open(io.BytesIO(image)) as img:
+        img = ImageOps.exif_transpose(img)
+        if max(img.size) <= max_side:
+            return image
+        img = img.convert("RGB")
+        img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+        out = io.BytesIO()
+        img.save(out, format="JPEG", quality=90)
+        return out.getvalue()
+
 
 _REPAIR_PROMPT = ("Your previous reply was not a valid JSON object with the required keys and values. "
                   "Reply again with ONLY the JSON object in exactly the requested shape.")
@@ -140,9 +167,15 @@ class OllamaProvider:
             "stream": False,
             "format": assessment_json_schema() if self.settings.ollama_structured_output else "json",
             "keep_alive": self.settings.ollama_keep_alive,
-            "options": {"temperature": 0, "num_predict": self.settings.ollama_num_predict,
-                        "num_ctx": self.settings.ollama_num_ctx},
+            "options": self._options(),
         }
+
+    def _options(self) -> dict:
+        options = {"temperature": 0, "num_predict": self.settings.ollama_num_predict,
+                   "num_ctx": self.settings.ollama_num_ctx}
+        if self.settings.ollama_num_thread:
+            options["num_thread"] = self.settings.ollama_num_thread
+        return options
 
     def _chat(self, payload: dict, deadline: float) -> str:
         attempts = 0
@@ -196,6 +229,10 @@ class OllamaProvider:
 
     def assess(self, image: bytes, media_type: str, context: dict) -> ProviderResult:
         deadline = self._clock() + self.settings.ollama_total_deadline_seconds
+        try:
+            image = downscale_image(image, self.settings.ollama_image_max_side)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            raise ProviderError(400, "INVALID_IMAGE", "The image could not be decoded")
         previous_text = None
         last_error: ProviderError | None = None
         for attempt in range(1, self.settings.ollama_parse_attempts + 1):

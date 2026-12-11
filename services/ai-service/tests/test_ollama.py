@@ -302,3 +302,53 @@ def test_schema_asks_for_observations_before_severity():
     assert keys.index("observations") < keys.index("severity")
     assert keys.index("explanation") < keys.index("severity")
     assert assessment_json_schema()["required"] == keys
+
+
+# ---------------------------------------------------------------- photo size and threads
+
+
+def _photo(width, height) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (width, height), (140, 120, 90)).save(buffer, format="JPEG")
+    return buffer.getvalue()
+
+
+def _sent_image(call) -> Image.Image:
+    data = json.loads(call.content)["messages"][1]["images"][0]
+    return Image.open(io.BytesIO(base64.b64decode(data)))
+
+
+def test_large_photo_is_shrunk_before_inference():
+    provider, calls, _ = provider_with([chat(json.dumps(GOOD))], ollama_image_max_side=640)
+    provider.assess(_photo(4000, 3000), "image/jpeg", {})
+    assert _sent_image(calls[0]).size == (640, 480)  # aspect ratio kept
+
+
+def test_small_photo_is_sent_unchanged():
+    small = _photo(500, 300)
+    provider, calls, _ = provider_with([chat(json.dumps(GOOD))], ollama_image_max_side=640)
+    provider.assess(small, "image/jpeg", {})
+    assert base64.b64decode(json.loads(calls[0].content)["messages"][1]["images"][0]) == small
+
+
+def test_shrinking_can_be_disabled():
+    big = _photo(1200, 900)
+    provider, calls, _ = provider_with([chat(json.dumps(GOOD))], ollama_image_max_side=0)
+    provider.assess(big, "image/jpeg", {})
+    assert _sent_image(calls[0]).size == (1200, 900)
+
+
+def test_undecodable_image_is_400_without_calling_ollama():
+    provider, calls, _ = provider_with([])
+    with pytest.raises(ProviderError) as err:
+        provider.assess(b"not an image", "image/jpeg", {})
+    assert err.value.status_code == 400 and not calls
+
+
+def test_num_thread_is_sent_only_when_configured():
+    provider, calls, _ = provider_with([chat(json.dumps(GOOD)), chat(json.dumps(GOOD))])
+    provider.assess(jpeg(), "image/jpeg", {})
+    assert "num_thread" not in json.loads(calls[0].content)["options"]
+    threaded, calls2, _ = provider_with([chat(json.dumps(GOOD))], ollama_num_thread=2)
+    threaded.assess(jpeg(), "image/jpeg", {})
+    assert json.loads(calls2[0].content)["options"]["num_thread"] == 2

@@ -32,6 +32,13 @@ class Settings(BaseSettings):
     # typical phone photos. KV cache cost is small for a 3B model (~36 KB per token).
     ollama_num_ctx: int = Field(default=8192, ge=1024, le=32768)
     ollama_keep_alive: str = "30m"
+    # Longest side (px) the photo is shrunk to before it is sent; 0 = send as uploaded.
+    # Keeps the request small (a 5 MB phone photo becomes ~60 KB). It does NOT speed up
+    # inference: Ollama rescales every image to a fixed token budget (measured: ~1,070
+    # image tokens at 448, 512 and 640 px). See DEVELOPMENT_DECISIONS D20.
+    ollama_image_max_side: int = Field(default=640, ge=0, le=4096)
+    # CPU threads for inference; None = Ollama's default (physical cores only).
+    ollama_num_thread: int | None = Field(default=None, ge=1, le=64)
     ollama_parse_attempts: int = Field(default=2, ge=1, le=3)
     # Send a JSON schema as Ollama's "format" (structured outputs); false = plain "json" mode.
     ollama_structured_output: bool = True

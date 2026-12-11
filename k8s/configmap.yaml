@@ -15,6 +15,8 @@ data:
   OLLAMA_TIMEOUT_SECONDS: "240"
   OLLAMA_TOTAL_DEADLINE_SECONDS: "280"
   OLLAMA_KEEP_ALIVE: "30m"
+  OLLAMA_IMAGE_MAX_SIDE: "640"   # shrink photos before sending (smaller requests; Ollama fixes the image token budget)
+  OLLAMA_NUM_THREAD: "2"         # m7i-flex.large = 1 core / 2 threads; Ollama defaults to 1 (measured: output 3.8 -> 5.2 tok/s)
   IMAGE_ROOT: "/data/uploads"
 
   # ---- backend ----
