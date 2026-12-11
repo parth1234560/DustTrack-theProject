@@ -1,0 +1,43 @@
+# DustTrack UC07 evidence: alb-target-health
+# cluster dusttrack-dev, namespace dusttrack, Fri Dec 11 18:08:25 UTC 2026
+# command: scripts/eks/evidence.sh all
+
+### ALB dusttrack-dev-alb-760186584.ap-south-1.elb.amazonaws.com  (18:08:25Z)
+-------------------------------------------------------------------------------
+|                            DescribeLoadBalancers                            |
++--------------------------+---------------------+------------------+---------+
+|            AZs           |        Name         |     Scheme       |  State  |
++--------------------------+---------------------+------------------+---------+
+|  ap-south-1b,ap-south-1a |  dusttrack-dev-alb  |  internet-facing |  active |
++--------------------------+---------------------+------------------+---------+
+-------------------------------------------------------------
+|                     DescribeListeners                     |
++------+-----------+----------------------------------------+
+| Port | Protocol  |               SslPolicy                |
++------+-----------+----------------------------------------+
+|  443 |  HTTPS    |  ELBSecurityPolicy-TLS13-1-2-2021-06   |
+|  80  |  HTTP     |  None                                  |
++------+-----------+----------------------------------------+
+
+### Target health: arn:aws:elasticloadbalancing:ap-south-1:862994312911:targetgroup/k8s-dusttrac-frontend-48fbe665b4/e8b25aca384c2086  (18:08:30Z)
+----------------------------------------------------
+|               DescribeTargetHealth               |
++--------------+----------------+-------+----------+
+|      AZ      |      IP        | Port  |  State   |
++--------------+----------------+-------+----------+
+|  ap-south-1a |  10.40.3.136   |  8080 |  healthy |
+|  ap-south-1b |  10.40.31.143  |  8080 |  healthy |
++--------------+----------------+-------+----------+
+
+### Frontend pod IPs (target-type ip: the ALB sends traffic straight to these pods)  (18:08:31Z)
+NAME                        READY   STATUS    RESTARTS   AGE     IP             NODE                                         NOMINATED NODE   READINESS GATES
+frontend-5d99ffd6df-m6nkk   1/1     Running   0          4m51s   10.40.31.143   ip-10-40-16-58.ap-south-1.compute.internal   <none>           1/1
+frontend-5d99ffd6df-rh9q5   1/1     Running   0          4m32s   10.40.3.136    ip-10-40-5-92.ap-south-1.compute.internal    <none>           1/1
+
+### WAF web ACL on the ALB  (18:08:32Z)
+----------------------------------------------------------------------------------------------
+|                                    GetWebACLForResource                                    |
++-------+------------------------------------------------------------------------------------+
+|  Name |  dusttrack-dev-alb                                                                 |
+|  Rules|  aws-ip-reputation, aws-known-bad-inputs, aws-common-rule-set, rate-limit-per-ip   |
++-------+------------------------------------------------------------------------------------+

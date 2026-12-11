@@ -6,12 +6,15 @@
 # TLS: HTTPS on 443 with an ACM certificate. There is no domain for this project,
 # so Terraform imports a self-signed certificate into ACM (infra/eks/modules/tls);
 # browsers show a warning, but traffic is encrypted in transit. HTTP 80 redirects
-# to HTTPS. <ACM_CERTIFICATE_ARN> and <WAF_ACL_ARN> are filled in by scripts/eks/render.sh.
+# to HTTPS. <CLUSTER_NAME>, <ACM_CERTIFICATE_ARN> and <WAF_ACL_ARN> are filled in by scripts/eks/render.sh.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: dusttrack
   annotations:
+    # Fixed ALB name (<CLUSTER_NAME>-alb) so the CloudWatch dashboard and the clean-up
+    # check can find it; the controller would otherwise pick k8s-<namespace>-<hash>.
+    alb.ingress.kubernetes.io/load-balancer-name: <CLUSTER_NAME>-alb
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/healthcheck-path: /healthz

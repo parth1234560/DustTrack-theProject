@@ -1,0 +1,31 @@
+# Checkov, 2026-12-11T18:24:24Z: Terraform (infra/eks, all modules) and the rendered Kubernetes manifests deployed as 1.4.0
+## Terraform
+Passed checks: 130, Failed checks: 0, Skipped checks: 26
+## Kubernetes (rendered)
+Passed checks: 355, Failed checks: 11, Skipped checks: 0
+Check: CKV_K8S_43: "Image should use digest"
+	FAILED for resource: Deployment.dusttrack.ai-service
+Check: CKV_K8S_35: "Prefer using secrets as files over secrets as environment variables"
+	FAILED for resource: Deployment.dusttrack.ai-service
+Check: CKV_K8S_43: "Image should use digest"
+	FAILED for resource: Deployment.dusttrack.backend
+Check: CKV_K8S_35: "Prefer using secrets as files over secrets as environment variables"
+	FAILED for resource: Deployment.dusttrack.backend
+Check: CKV_K8S_22: "Use read-only filesystem for containers where possible"
+	FAILED for resource: Deployment.dusttrack.frontend
+Check: CKV_K8S_43: "Image should use digest"
+	FAILED for resource: Deployment.dusttrack.frontend
+Check: CKV_K8S_40: "Containers should run as a high UID to avoid host conflict"
+	FAILED for resource: Deployment.dusttrack.frontend
+Check: CKV_K8S_22: "Use read-only filesystem for containers where possible"
+	FAILED for resource: Deployment.dusttrack.ollama
+Check: CKV_K8S_23: "Minimize the admission of root containers"
+	FAILED for resource: Deployment.dusttrack.ollama
+Check: CKV_K8S_43: "Image should use digest"
+	FAILED for resource: Deployment.dusttrack.ollama
+Check: CKV_K8S_40: "Containers should run as a high UID to avoid host conflict"
+	FAILED for resource: Deployment.dusttrack.ollama
+
+All 11 Kubernetes findings are the accepted trade-offs documented in docs/UC07_SUBMISSION.md section 7 ("Accepted findings"):
+official Ollama image runs as root with a writable FS; Nginx renders its config at start (writable FS, UID 101);
+app secrets as environment variables (synced from Secrets Manager); images referenced by immutable ECR tag, not digest.

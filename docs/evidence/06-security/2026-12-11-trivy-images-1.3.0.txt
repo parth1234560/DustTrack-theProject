@@ -1,0 +1,19 @@
+# Trivy image scan of the images deployed as 1.3.0, 2026-12-11T17:40:45Z. CI gate: fixable CRITICAL fails.
+# First scan: frontend 1 CRITICAL + 70 HIGH (Alpine packages in the nginx base); backend and AI 14 HIGH each
+# (Debian openssl/glibc/zstd, and urllib3/msgpack/setuptools vendored in pip). Fixed in the Dockerfiles: apk/apt upgrade
+# in the runtime stage, pip removed from runtime images. Rescan (fixable HIGH+CRITICAL):
+
+=== dusttrack-frontend:1.3.0
+│                                     Target                                     │  Type  │ Vulnerabilities │ Secrets │
+│ 862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.3.0 (alpine │ alpine │        0        │    -    │
+RESULT dusttrack-frontend: 0 fixable HIGH/CRITICAL
+
+=== dusttrack-backend:1.3.0
+│                                      Target                                      │    Type    │ Vulnerabilities │ Secrets │
+│ 862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-backend:1.3.0 (debian    │   debian   │        0        │    -    │
+RESULT dusttrack-backend: 0 fixable HIGH/CRITICAL
+
+=== dusttrack-ai:1.3.0
+│                                      Target                                      │    Type    │ Vulnerabilities │ Secrets │
+│ 862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-ai:1.3.0 (debian 13.8)   │   debian   │        0        │    -    │
+RESULT dusttrack-ai: 0 fixable HIGH/CRITICAL

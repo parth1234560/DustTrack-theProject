@@ -1,0 +1,49 @@
+# DustTrack UC07 evidence: rolling-update-rollback
+# cluster dusttrack-dev, namespace dusttrack, Fri Dec 11 18:08:33 UTC 2026
+# command: scripts/eks/evidence.sh all
+
+### Rolling update: frontend 1.4.0 -> 1.4.1 (RollingUpdate maxSurge 1, maxUnavailable 0)  (18:08:34Z)
+deployment.apps/frontend image updated
+deployment.apps/frontend annotated
+Waiting for deployment "frontend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "frontend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "frontend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "frontend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "frontend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "frontend" rollout to finish: 1 old replicas are pending termination...
+deployment "frontend" successfully rolled out
+Requests to https://dusttrack-dev-alb-760186584.ap-south-1.elb.amazonaws.com/healthz during the change: 18
+  HTTP      18 200
+NAME                  DESIRED   CURRENT   READY   AGE     CONTAINERS   IMAGES                                                                   SELECTOR
+frontend-5695745dfb   0         0         0       22m     frontend     862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.3.0   app.kubernetes.io/name=frontend,pod-template-hash=5695745dfb
+frontend-5d99ffd6df   0         0         0       5m17s   frontend     862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.4.0   app.kubernetes.io/name=frontend,pod-template-hash=5d99ffd6df
+frontend-f56d4fc58    2         2         2       22s     frontend     862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.4.1   app.kubernetes.io/name=frontend,pod-template-hash=f56d4fc58
+
+### Rollout history  (18:08:57Z)
+deployment.apps/frontend 
+REVISION  CHANGE-CAUSE
+1         live redeploy 1.3.0
+2         deploy 1.4.0 (frontend startup fix)
+3         evidence: rolling update 1.4.0 -> 1.4.1
+
+
+### Rollback with kubectl rollout undo  (18:08:59Z)
+deployment.apps/frontend rolled back
+deployment.apps/frontend annotated
+Waiting for deployment "frontend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "frontend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "frontend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "frontend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "frontend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "frontend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "frontend" rollout to finish: 1 old replicas are pending termination...
+deployment "frontend" successfully rolled out
+Requests to https://dusttrack-dev-alb-760186584.ap-south-1.elb.amazonaws.com/healthz during the change: 42
+  HTTP      42 200
+Image after rollback: 862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.4.0
+deployment.apps/frontend 
+REVISION  CHANGE-CAUSE
+1         live redeploy 1.3.0
+3         evidence: rolling update 1.4.0 -> 1.4.1
+4         evidence: rollback with kubectl rollout undo
+

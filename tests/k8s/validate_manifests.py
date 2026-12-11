@@ -102,6 +102,9 @@ def main(rendered_path, compose_path) -> int:
           and (cert_arn == "<ACM_CERTIFICATE_ARN>" or cert_arn.startswith("arn:aws:acm:")))
     waf_arn = annotations.get("alb.ingress.kubernetes.io/wafv2-acl-arn", "")
     check("Ingress: AWS WAF web ACL attached", waf_arn == "<WAF_ACL_ARN>" or waf_arn.startswith("arn:aws:wafv2:"))
+    alb_name = annotations.get("alb.ingress.kubernetes.io/load-balancer-name", "")
+    check("Ingress: fixed ALB name (dashboard + clean-up check find it)",
+          alb_name.endswith("-alb") and len(alb_name.replace("<CLUSTER_NAME>", "dusttrack-dev")) <= 32)
     policy = by_kind.get("NetworkPolicy", {}).get("ollama-from-ai-only")
     sources = [f["podSelector"]["matchLabels"] for rule in (policy or {}).get("spec", {}).get("ingress", [])
                for f in rule.get("from", [])]
@@ -135,8 +138,15 @@ def main(rendered_path, compose_path) -> int:
           fe_container.get("lifecycle", {}).get("preStop", {}).get("sleep", {}).get("seconds", 0) >= 10)
     check("ALB deregistration delay is set for fast, clean rollouts",
           "deregistration_delay.timeout_seconds" in annotations.get("alb.ingress.kubernetes.io/target-group-attributes", ""))
-    check("Namespace has a ResourceQuota and LimitRange defaults",
-          bool(by_kind.get("ResourceQuota")) and bool(by_kind.get("LimitRange")))
+    # The CI/CD role has the "edit" ClusterRole (+ External Secrets) in the namespace only.
+    # Anything else in the manifests would make the pipeline's "kubectl apply" fail.
+    ci_kinds = {"ConfigMap", "Deployment", "Service", "Ingress", "HorizontalPodAutoscaler", "NetworkPolicy",
+                "PodDisruptionBudget", "PersistentVolumeClaim", "ExternalSecret", "SecretStore"}
+    extra = sorted(set(by_kind) - ci_kinds)
+    check("every manifest kind can be applied by the CI/CD role (namespace 'edit')", not extra, f"not allowed: {extra}")
+    platform_tf = open("infra/eks/modules/platform/main.tf", encoding="utf-8").read()
+    check("namespace ResourceQuota and LimitRange are platform-owned (Terraform)",
+          'resource "kubernetes_resource_quota_v1"' in platform_tf and 'resource "kubernetes_limit_range_v1"' in platform_tf)
     for name in ("frontend", "ai-service"):
         spread = deployments[name]["spec"]["template"]["spec"].get("topologySpreadConstraints", [])
         check(f"{name} replicas spread across zones and nodes (per revision)",

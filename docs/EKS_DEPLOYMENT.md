@@ -1,6 +1,6 @@
 # Deploying DustTrack to Amazon EKS
 
-> **Status:** built and verified live on 2026-12-11 (app `1.2.0`, Cognito sign-in, recorded demos in [docs/evidence/](evidence/)), then torn down to stop billing. Rebuilding takes about 45 minutes: §3 (Terraform), §4 (images + deploy) or the CI/CD pipeline (§5). Rubric mapping, cost and demo script: [UC07_SUBMISSION.md](UC07_SUBMISSION.md).
+> **Status:** live since 2026-12-11 (redeployed from zero, app `1.4.0`, Cognito sign-in, 22/22 end-to-end checks, recorded demos in [docs/evidence/](evidence/README.md)); see [LIVE_DEPLOYMENT_REPORT.md](LIVE_DEPLOYMENT_REPORT.md). A full rebuild takes about 45 minutes: §3 (Terraform), §4 (images + deploy) or the CI/CD pipeline (§5). Rubric mapping, cost and demo script: [UC07_SUBMISSION.md](UC07_SUBMISSION.md).
 
 ## 1. What gets built
 
@@ -173,7 +173,7 @@ kubectl -n dusttrack exec deploy/backend -- python -c \
 scripts/eks/down.sh
 ```
 
-Deletes the app first (so the controllers remove the ALB, EBS volumes and EFS access points), waits for the load balancer to disappear, runs `terraform destroy` (this also deletes the ECR repositories and their images), and writes a check of leftover resources to `docs/evidence/cleanup-<time>.txt`. Set `EKS_DEPLOY_ENABLED=false` in GitHub afterwards.
+Deletes the app first (so the controllers remove the ALB, EBS volumes and EFS access points), waits for the load balancer to disappear, runs `terraform destroy` (this also deletes the ECR repositories and their images), and writes a check of leftover resources to `docs/evidence/13-cleanup/cleanup-<time>.txt`. Set `EKS_DEPLOY_ENABLED=false` in GitHub afterwards.
 
 ## 11. Validation performed
 

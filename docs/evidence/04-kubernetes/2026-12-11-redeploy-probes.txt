@@ -1,0 +1,40 @@
+# DustTrack UC07 evidence: probes
+# cluster dusttrack-dev, namespace dusttrack, Fri Dec 11 18:08:18 UTC 2026
+# command: scripts/eks/evidence.sh all
+
+### Probe configuration per Deployment  (18:08:18Z)
+--- frontend
+frontend
+  startup:   
+  readiness: {"failureThreshold":3,"httpGet":{"path":"/healthz","port":"http","scheme":"HTTP"},"periodSeconds":10,"successThreshold":1,"timeoutSeconds":1}
+  liveness:  {"failureThreshold":3,"httpGet":{"path":"/healthz","port":"http","scheme":"HTTP"},"periodSeconds":20,"successThreshold":1,"timeoutSeconds":1}
+--- backend
+backend
+  startup:   {"failureThreshold":24,"httpGet":{"path":"/api/health","port":"http","scheme":"HTTP"},"periodSeconds":5,"successThreshold":1,"timeoutSeconds":1}
+  readiness: {"failureThreshold":3,"httpGet":{"path":"/api/health","port":"http","scheme":"HTTP"},"periodSeconds":10,"successThreshold":1,"timeoutSeconds":5}
+  liveness:  {"failureThreshold":3,"httpGet":{"path":"/api/health","port":"http","scheme":"HTTP"},"periodSeconds":20,"successThreshold":1,"timeoutSeconds":5}
+--- ai-service
+ai-service
+  startup:   {"failureThreshold":24,"httpGet":{"path":"/health","port":"http","scheme":"HTTP"},"periodSeconds":5,"successThreshold":1,"timeoutSeconds":1}
+  readiness: {"failureThreshold":3,"httpGet":{"path":"/ready","port":"http","scheme":"HTTP"},"periodSeconds":15,"successThreshold":1,"timeoutSeconds":20}
+  liveness:  {"failureThreshold":3,"httpGet":{"path":"/health","port":"http","scheme":"HTTP"},"periodSeconds":20,"successThreshold":1,"timeoutSeconds":5}
+--- ollama
+ollama
+  startup:   {"failureThreshold":36,"httpGet":{"path":"/api/version","port":"http","scheme":"HTTP"},"periodSeconds":5,"successThreshold":1,"timeoutSeconds":1}
+  readiness: {"exec":{"command":["/bin/sh","-c","ollama show \"$OLLAMA_MODEL\" \u003e/dev/null 2\u003e\u00261"]},"failureThreshold":3,"periodSeconds":15,"successThreshold":1,"timeoutSeconds":10}
+  liveness:  {"failureThreshold":3,"httpGet":{"path":"/api/version","port":"http","scheme":"HTTP"},"periodSeconds":20,"successThreshold":1,"timeoutSeconds":5}
+
+### Pod readiness (including the ALB readiness gate on frontend pods)  (18:08:22Z)
+NAME                          READY   STATUS    RESTARTS   AGE     IP             NODE                                         NOMINATED NODE   READINESS GATES
+ai-service-77584ccbf8-jdsqp   1/1     Running   0          4m36s   10.40.2.221    ip-10-40-5-92.ap-south-1.compute.internal    <none>           <none>
+ai-service-77584ccbf8-vzv5n   1/1     Running   0          4m43s   10.40.23.92    ip-10-40-16-58.ap-south-1.compute.internal   <none>           <none>
+backend-89cb595f4-24v5s       1/1     Running   0          4m42s   10.40.22.129   ip-10-40-16-58.ap-south-1.compute.internal   <none>           <none>
+frontend-5d99ffd6df-m6nkk     1/1     Running   0          4m42s   10.40.31.143   ip-10-40-16-58.ap-south-1.compute.internal   <none>           1/1
+frontend-5d99ffd6df-rh9q5     1/1     Running   0          4m23s   10.40.3.136    ip-10-40-5-92.ap-south-1.compute.internal    <none>           1/1
+ollama-5fc877b4b8-xtz89       1/1     Running   0          21m     10.40.2.31     ip-10-40-5-92.ap-south-1.compute.internal    <none>           <none>
+frontend-5d99ffd6df-m6nkk: target-health.elbv2.k8s.aws/k8s-dusttrac-frontend-48fbe665b4=True PodReadyToStartContainers=True Initialized=True Ready=True ContainersReady=True PodScheduled=True 
+frontend-5d99ffd6df-rh9q5: target-health.elbv2.k8s.aws/k8s-dusttrac-frontend-48fbe665b4=True PodReadyToStartContainers=True Initialized=True Ready=True ContainersReady=True PodScheduled=True 
+
+### Health endpoints through the ALB  (18:08:23Z)
+/healthz -> HTTP 200
+/api/health -> HTTP 200

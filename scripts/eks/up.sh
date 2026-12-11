@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Create the whole AWS platform with Terraform, then configure kubectl.
 #   scripts/eks/up.sh            (asks for confirmation before applying)
-# Cost while running: roughly USD 0.6-0.8 per hour (see docs/UC07_SUBMISSION.md).
+# Cost while running: about USD 0.48 per hour (see docs/AWS_COST_ESTIMATE.md).
 source "$(dirname "$0")/common.sh"
 need terraform aws kubectl
 

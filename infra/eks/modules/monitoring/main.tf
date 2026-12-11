@@ -3,12 +3,14 @@
 #   * SNS topic (encrypted) + optional e-mail subscription for alarms
 #   * CloudWatch alarms: node CPU/memory, failed nodes, container restarts per
 #     workload, Ollama not running
-#   * one CloudWatch dashboard with the metrics used in the demo
+#   * one CloudWatch dashboard: nodes, pods, restarts, alarms, ALB traffic/errors/
+#     latency, AI inference latency and application errors (Logs Insights)
 # Metrics come from the amazon-cloudwatch-observability EKS add-on.
 
 locals {
   ci_namespace = "ContainerInsights"
   workloads    = ["frontend", "backend", "ai-service", "ollama"]
+  alb_name     = "${var.cluster_name}-alb" # alb.ingress.kubernetes.io/load-balancer-name in k8s/ingress.yaml
 }
 
 resource "aws_cloudwatch_log_group" "container_insights" {
@@ -20,8 +22,10 @@ resource "aws_cloudwatch_log_group" "container_insights" {
 }
 
 resource "aws_sns_topic" "alarms" {
-  name              = "${var.name}-alarms"
-  kms_master_key_id = "alias/aws/sns"
+  name = "${var.name}-alarms"
+  # Customer-managed key whose policy lets CloudWatch alarms publish (modules/kms);
+  # the AWS-managed alias/aws/sns key does not, and alarm notifications then fail.
+  kms_master_key_id = var.kms_key_arn
 }
 
 resource "aws_sns_topic_subscription" "email" {
@@ -186,6 +190,54 @@ resource "aws_cloudwatch_dashboard" "this" {
             aws_cloudwatch_metric_alarm.failed_nodes.arn, aws_cloudwatch_metric_alarm.ollama_down.arn],
             [for a in aws_cloudwatch_metric_alarm.container_restarts : a.arn],
           )
+        }
+      },
+      # The ALB is created by the Load Balancer Controller (not Terraform), so its ARN suffix
+      # is unknown here; SEARCH finds it by the fixed name set in k8s/ingress.yaml.
+      {
+        type = "metric", x = 0, y = 18, width = 12, height = 6
+        properties = {
+          title = "ALB requests and errors (per minute)", region = var.region, view = "timeSeries", period = 60
+          metrics = [
+            [{ id = "req", label = "Requests", expression = "SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName=\"RequestCount\" ${local.alb_name}', 'Sum', 60)" }],
+            [{ id = "t4", label = "Target 4xx", expression = "SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName=\"HTTPCode_Target_4XX_Count\" ${local.alb_name}', 'Sum', 60)" }],
+            [{ id = "t5", label = "Target 5xx", expression = "SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName=\"HTTPCode_Target_5XX_Count\" ${local.alb_name}', 'Sum', 60)" }],
+            [{ id = "e5", label = "ALB 5xx", expression = "SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName=\"HTTPCode_ELB_5XX_Count\" ${local.alb_name}', 'Sum', 60)" }],
+          ]
+        }
+      },
+      {
+        type = "metric", x = 12, y = 18, width = 12, height = 6
+        properties = {
+          title = "ALB target response time (s) and healthy targets", region = var.region, view = "timeSeries", period = 60
+          metrics = [
+            [{ id = "p95", label = "Response time p95", expression = "SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName=\"TargetResponseTime\" ${local.alb_name}', 'p95', 60)" }],
+            [{ id = "hh", label = "Healthy targets", expression = "SEARCH('{AWS/ApplicationELB,LoadBalancer,TargetGroup} MetricName=\"HealthyHostCount\" ${local.alb_name}', 'Minimum', 60)" }],
+          ]
+        }
+      },
+      # Application-level signals from the structured JSON logs (Container Insights "application" log group).
+      {
+        type = "log", x = 0, y = 24, width = 12, height = 6
+        properties = {
+          title = "AI inference latency (ms, from ai-service logs)", region = var.region, view = "timeSeries"
+          query = join(" | ", [
+            "SOURCE '${aws_cloudwatch_log_group.container_insights["application"].name}'",
+            "filter kubernetes.namespace_name = '${var.app_namespace}' and kubernetes.container_name = 'ai-service' and log like /\"duration_ms\"/",
+            "parse log /\"duration_ms\": (?<ms>[0-9.]+)/",
+            "stats avg(ms) as avg_ms, max(ms) as max_ms by bin(5m)",
+          ])
+        }
+      },
+      {
+        type = "log", x = 12, y = 24, width = 12, height = 6
+        properties = {
+          title = "Application warnings and errors per service", region = var.region, view = "timeSeries"
+          query = join(" | ", [
+            "SOURCE '${aws_cloudwatch_log_group.container_insights["application"].name}'",
+            "filter kubernetes.namespace_name = '${var.app_namespace}' and log like /\"level\": \"(WARNING|ERROR|CRITICAL)\"/",
+            "stats count(*) as events by kubernetes.container_name, bin(5m)",
+          ])
         }
       },
     ]

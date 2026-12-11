@@ -1,0 +1,8 @@
+# DustTrack UC07 evidence: crash-restart
+# cluster dusttrack-dev, namespace dusttrack, Fri Dec 11 18:12:08 UTC 2026
+# command: scripts/eks/evidence.sh all
+
+### Crash: kill PID 1 in ai-service-77584ccbf8-jdsqp (restarts before: 0); the kubelet restarts the container in the same pod  (18:12:10Z)
+NAME                          READY   STATUS    RESTARTS      AGE     IP            NODE                                        NOMINATED NODE   READINESS GATES
+ai-service-77584ccbf8-jdsqp   1/1     Running   1 (10s ago)   8m36s   10.40.2.221   ip-10-40-5-92.ap-south-1.compute.internal   <none>           <none>
+Restart count: 0 -> 1; pod name unchanged (CloudWatch alarm 'dusttrack-dev-ai-service-restarts' watches this metric)

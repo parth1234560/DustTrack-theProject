@@ -1,0 +1,56 @@
+# CloudWatch data check for the dusttrack-dev dashboard, window 2026-12-11T17:20:40Z .. 2026-12-11T18:20:40Z
+
+## Dashboard exists: ['dusttrack-dev']
+Widgets: ['Node CPU / memory utilization (%)', 'Nodes (running / failed)', 'Pod CPU utilization per workload (%)', 'Running pods per workload (HPA scaling)', 'Container restarts per workload', 'Alarms', 'ALB requests and errors (per minute)', 'ALB target response time (s) and healthy targets', 'AI inference latency (ms, from ai-service logs)', 'Application warnings and errors per service']
+
+## Metric widgets
+DATA    Node CPU % (Container Insights): 34 points, series=1, latest=6.009
+DATA    Node memory %: 35 points, series=1, latest=49.814
+DATA    Running nodes: 35 points, series=1, latest=2.0
+DATA    Pod CPU % frontend: 30 points, series=1, latest=0.003
+DATA    Running containers ollama: 33 points, series=1, latest=1.0
+DATA    ALB requests (SEARCH): 33 points, series=1, latest=0.0
+DATA    ALB target 4xx (SEARCH): 2 points, series=1, latest=1.0
+DATA    ALB response time p95 (SEARCH): 9 points, series=1, latest=0.002
+DATA    ALB healthy targets (SEARCH): 33 points, series=1, latest=2.0
+
+## Logs Insights widgets
+DATA    AI inference latency (ms): status=Complete rows=[{'n': '2', 'avg_ms': '185290.05', 'max_ms': '185309.9'}]
+NO DATA App warnings/errors per service: status=Complete rows=[]
+
+## Alarms
+OK                 dusttrack-dev-ai-service-restarts  actions=SNS
+OK                 dusttrack-dev-backend-restarts  actions=SNS
+OK                 dusttrack-dev-failed-nodes  actions=SNS
+OK                 dusttrack-dev-frontend-restarts  actions=SNS
+OK                 dusttrack-dev-node-cpu-high  actions=SNS
+OK                 dusttrack-dev-node-memory-high  actions=SNS
+OK                 dusttrack-dev-ollama-not-running  actions=SNS
+OK                 dusttrack-dev-ollama-restarts  actions=SNS
+
+## Alarm history: dusttrack-dev-ai-service-restarts (crash test at ~18:12Z)
+2026-12-11T18:14:52.855000+00:00	Alarm updated from ALARM to OK
+2026-12-11T18:13:52.857000+00:00	Alarm updated from OK to ALARM
+2026-12-11T17:34:52.854000+00:00	Alarm updated from INSUFFICIENT_DATA to OK
+
+## SNS topic: messages published (alarm notifications), 18:00-18:30Z
+## SNS e-mail subscription status (address omitted)
+email	arn:aws:sns:ap-south-1:862994312911:dusttrack-dev-alarms:<id>
+
+## FINDING: alarm notifications were failing (also on the first build)
+Alarm action history (ai-service-restarts) before the fix:
+2026-12-11T18:14:52.950000+00:00	Failed to execute action arn:aws:sns:ap-south-1:862994312911:dusttrack-dev-alarms
+2026-12-11T18:13:52.905000+00:00	Failed to execute action arn:aws:sns:ap-south-1:862994312911:dusttrack-dev-alarms
+2026-12-11T17:34:52.890000+00:00	Failed to execute action arn:aws:sns:ap-south-1:862994312911:dusttrack-dev-alarms
+error: CloudWatch Alarms does not have authorization to access the SNS topic encryption key.
+Cause: SNS topic encrypted with the AWS-managed key alias/aws/sns, which CloudWatch cannot use.
+Fix: topic now uses the customer-managed key; key policy statement CloudWatchAlarmsToEncryptedSns (terraform apply: 0 added, 2 changed, 0 destroyed).
+
+## Notification path test after the fix: set-alarm-state dusttrack-dev-frontend-restarts -> ALARM
+2026-12-11T18:23:06.544000+00:00	Action	Successfully executed action arn:aws:sns:ap-south-1:862994312911:dusttrack-dev-alarms
+2026-12-11T18:23:06.503000+00:00	StateUpdate	Alarm updated from ALARM to OK
+2026-12-11T18:22:27+00:00	Action	Successfully executed action arn:aws:sns:ap-south-1:862994312911:dusttrack-dev-alarms
+2026-12-11T18:22:26.946000+00:00	StateUpdate	Alarm updated from OK to ALARM
+SNS NumberOfMessagesPublished: 2026-12-11T18:22:00+00:00=1.0 2026-12-11T18:23:00+00:00=1.0 
+SNS NumberOfNotificationsDelivered: 2026-12-11T18:22:00+00:00=1.0 2026-12-11T18:23:00+00:00=1.0 
+SNS NumberOfNotificationsFailed: 2026-12-11T18:22:00+00:00=0.0 2026-12-11T18:23:00+00:00=0.0 

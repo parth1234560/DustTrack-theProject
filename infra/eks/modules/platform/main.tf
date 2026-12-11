@@ -19,6 +19,53 @@ resource "kubernetes_namespace_v1" "app" {
   }
 }
 
+# ---------------------------------------------------------------- namespace guardrails
+# Owned by the platform (Terraform), not by the application manifests: the CI/CD
+# role has "edit" in the namespace, which cannot change quotas or limit ranges, so
+# a pipeline can never raise its own limits.
+#
+# LimitRange: defaults for containers that declare no resources (e.g. the busybox
+#   load generator of the HPA demo) and a per-container ceiling.
+resource "kubernetes_limit_range_v1" "container_defaults" {
+  metadata {
+    name      = "container-defaults"
+    namespace = kubernetes_namespace_v1.app.metadata[0].name
+    labels    = { "app.kubernetes.io/part-of" = "dusttrack" }
+  }
+  spec {
+    limit {
+      type            = "Container"
+      default_request = { cpu = "50m", memory = "64Mi" }
+      default         = { cpu = "500m", memory = "256Mi" }
+      max             = { cpu = "4", memory = "8Gi" }
+    }
+  }
+}
+
+# ResourceQuota: caps the namespace at the HPA maximums plus rolling-update surge
+# and the demo load generator, so a runaway workload cannot starve the nodes
+# (2 x m7i-flex.large: ~3.8 vCPU / ~14 GiB allocatable).
+resource "kubernetes_resource_quota_v1" "app" {
+  metadata {
+    name      = "dusttrack-quota"
+    namespace = kubernetes_namespace_v1.app.metadata[0].name
+    labels    = { "app.kubernetes.io/part-of" = "dusttrack" }
+  }
+  spec {
+    hard = {
+      "requests.cpu"           = "4"
+      "requests.memory"        = "12Gi"
+      "limits.cpu"             = "16"
+      "limits.memory"          = "20Gi"
+      "pods"                   = "25"
+      "persistentvolumeclaims" = "5"
+      "requests.storage"       = "60Gi"
+      "services.loadbalancers" = "0" # only the ALB Ingress exposes the app
+      "services.nodeports"     = "0"
+    }
+  }
+}
+
 # ---------------------------------------------------------------- storage classes
 # gp3 (EBS, ReadWriteOnce): SQLite database and the Ollama model volume.
 resource "kubernetes_storage_class_v1" "gp3" {

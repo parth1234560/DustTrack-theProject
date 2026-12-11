@@ -1,0 +1,9 @@
+# NetworkPolicy enforcement test on the live cluster, 2026-12-11T18:23:08Z (VPC CNI network policy agent)
+frontend    -> http://backend:8000/api/health                CONNECTED                    expected allowed
+frontend    -> http://ollama-inference:11434/api/version     BLOCKED                      expected blocked
+frontend    -> http://ai-service:8001/health                 wget: download timed out     expected blocked
+backend     -> http://ai-service:8001/health                 CONNECTED                    expected allowed
+backend     -> http://ollama-inference:11434/api/version     BLOCKED URLError             expected blocked
+ai-service  -> http://ollama-inference:11434/api/version     CONNECTED                    expected allowed
+ai-service  -> http://backend:8000/api/health                BLOCKED URLError             expected blocked
+ai-service  -> https://example.com                           BLOCKED URLError             expected blocked

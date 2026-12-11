@@ -15,6 +15,15 @@ RUN npm run build
 
 # ---- runtime: static files served by non-root Nginx on port 8080 ----
 FROM nginxinc/nginx-unprivileged:1.29.8-alpine AS runtime
+# Apply Alpine security fixes released after the base image was built
+# (Trivy gate: no fixable CRITICAL vulnerabilities).
+USER root
+# The base image's 10-listen-on-ipv6 helper runs "apk manifest", which (after the
+# upgrade) tries the package mirror; on EKS the default-deny egress NetworkPolicy
+# drops that connection and startup stalled past the liveness probe. Our config
+# template replaces default.conf anyway, so the helper is not needed.
+RUN apk upgrade --no-cache \
+ && rm -f /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh
 # Where /api/* is proxied. Overridable at run time (Compose / Kubernetes).
 ENV BACKEND_URL=http://backend:8000 \
     NGINX_ENVSUBST_FILTER=^BACKEND_URL$

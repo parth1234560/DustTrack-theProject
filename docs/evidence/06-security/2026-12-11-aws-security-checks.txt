@@ -1,0 +1,233 @@
+# AWS security configuration read back from the live account (read-only AWS CLI), 2026-12-11T17:46:36Z
+
+### EKS secrets envelope encryption + endpoint access  (17:46:36Z)
+$ aws eks describe-cluster --name dusttrack-dev --region ap-south-1 --query 'cluster.{SecretsKey:encryptionConfig[0].provider.keyArn,Resources:encryptionConfig[0].resources,PublicEndpoint:resourcesVpcConfig.endpointPublicAccess,PrivateEndpoint:resourcesVpcConfig.endpointPrivateAccess,AuthMode:accessConfig.authenticationMode,Logs:logging.clusterLogging[0].types}' --output json
+{
+    "SecretsKey": "arn:aws:kms:ap-south-1:862994312911:key/8be1247e-7ef9-4275-9de7-a68f62d8f6fd",
+    "Resources": [
+        "secrets"
+    ],
+    "PublicEndpoint": true,
+    "PrivateEndpoint": true,
+    "AuthMode": "API",
+    "Logs": [
+        "api",
+        "audit",
+        "authenticator"
+    ]
+}
+
+### KMS keys (customer managed) and rotation  (17:46:37Z)
+$ for k in $(aws kms list-aliases --region ap-south-1 --query "Aliases[?contains(AliasName,'dusttrack')].TargetKeyId" --output text); do echo "$k rotation=$(aws kms get-key-rotation-status --key-id $k --region ap-south-1 --query KeyRotationEnabled --output text) $(aws kms describe-key --key-id $k --region ap-south-1 --query 'KeyMetadata.Description' --output text)"; done
+b911eb0d-9666-4b5b-8a6b-2982bf35ea96 rotation=True dusttrack-dev application data (Secrets Manager, EFS, logs, CloudTrail)
+8be1247e-7ef9-4275-9de7-a68f62d8f6fd rotation=True dusttrack-dev cluster encryption key
+
+### Secrets Manager secret uses the CMK  (17:46:42Z)
+$ aws secretsmanager describe-secret --secret-id dusttrack/dev/app --region ap-south-1 --query '{Name:Name,KmsKeyId:KmsKeyId}' --output json
+{
+    "Name": "dusttrack/dev/app",
+    "KmsKeyId": "arn:aws:kms:ap-south-1:862994312911:key/b911eb0d-9666-4b5b-8a6b-2982bf35ea96"
+}
+
+### EFS encryption  (17:47:46Z)
+$ aws efs describe-file-systems --region ap-south-1 --query "FileSystems[?Tags[?Key=='Project' && Value=='dusttrack']].{Id:FileSystemId,Encrypted:Encrypted,Kms:KmsKeyId}" --output table
+-----------------------------------------------------------------------------------------------
+|                                     DescribeFileSystems                                     |
++-----------+---------------------------------------------------------------------------------+
+|  Encrypted|  True                                                                           |
+|  Id       |  fs-037b0e4a25910cc2a                                                           |
+|  Kms      |  arn:aws:kms:ap-south-1:862994312911:key/b911eb0d-9666-4b5b-8a6b-2982bf35ea96   |
++-----------+---------------------------------------------------------------------------------+
+
+### Node root volumes encrypted (EBS)  (17:47:47Z)
+$ aws ec2 describe-volumes --region ap-south-1 --filters Name=tag:eks:cluster-name,Values=dusttrack-dev --query 'Volumes[].{Id:VolumeId,Size:Size,Type:VolumeType,Encrypted:Encrypted}' --output table
+--------------------------------------------------------
+|                    DescribeVolumes                   |
++-----------+-------------------------+-------+--------+
+| Encrypted |           Id            | Size  | Type   |
++-----------+-------------------------+-------+--------+
+|  True     |  vol-0fd5a7b681da1204f  |  50   |  gp3   |
+|  True     |  vol-03dea85c59ef982a3  |  50   |  gp3   |
++-----------+-------------------------+-------+--------+
+
+### Worker nodes have no public IP, IMDSv2 required  (17:47:49Z)
+$ aws ec2 describe-instances --region ap-south-1 --filters Name=tag:eks:cluster-name,Values=dusttrack-dev Name=instance-state-name,Values=running --query 'Reservations[].Instances[].{Id:InstanceId,Type:InstanceType,AZ:Placement.AvailabilityZone,PrivateIp:PrivateIpAddress,PublicIp:PublicIpAddress,IMDSv2:MetadataOptions.HttpTokens}' --output table
+-------------------------------------------------------------------------------------------------
+|                                       DescribeInstances                                       |
++-------------+-----------+----------------------+--------------+------------+------------------+
+|     AZ      |  IMDSv2   |         Id           |  PrivateIp   | PublicIp   |      Type        |
++-------------+-----------+----------------------+--------------+------------+------------------+
+|  ap-south-1a|  required |  i-0ae676060f763dcce |  10.40.5.92  |  None      |  m7i-flex.large  |
+|  ap-south-1b|  required |  i-00508ba8f0deffb46 |  10.40.16.58 |  None      |  m7i-flex.large  |
++-------------+-----------+----------------------+--------------+------------+------------------+
+
+### GitHub OIDC role trust policy (repo/branch/environment conditions)  (17:47:50Z)
+$ aws iam get-role --role-name dusttrack-dev-github-actions --query 'Role.AssumeRolePolicyDocument' --output json
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Effect": "Allow",
+            "Principal": {
+                "Federated": "arn:aws:iam::862994312911:oidc-provider/token.actions.githubusercontent.com"
+            },
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": {
+                "StringEquals": {
+                    "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
+                },
+                "StringLike": {
+                    "token.actions.githubusercontent.com:sub": [
+                        "repo:parth1234560/DustTrack-theProject:ref:refs/heads/dusttrack-eks-deployment",
+                        "repo:parth1234560/DustTrack-theProject:ref:refs/heads/main",
+                        "repo:parth1234560/DustTrack-theProject:environment:eks-dev"
+                    ]
+                }
+            }
+        }
+    ]
+}
+
+### GitHub OIDC role permissions  (17:47:52Z)
+$ aws iam get-role-policy --role-name dusttrack-dev-github-actions --policy-name $(aws iam list-role-policies --role-name dusttrack-dev-github-actions --query 'PolicyNames[0]' --output text) --query 'PolicyDocument' --output json
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Action": "ecr:GetAuthorizationToken",
+            "Effect": "Allow",
+            "Resource": "*",
+            "Sid": "EcrLogin"
+        },
+        {
+            "Action": [
+                "ecr:UploadLayerPart",
+                "ecr:PutImage",
+                "ecr:InitiateLayerUpload",
+                "ecr:GetDownloadUrlForLayer",
+                "ecr:DescribeImages",
+                "ecr:DescribeImageScanFindings",
+                "ecr:CompleteLayerUpload",
+                "ecr:BatchGetImage",
+                "ecr:BatchCheckLayerAvailability"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+                "arn:aws:ecr:ap-south-1:862994312911:repository/dusttrack-frontend",
+                "arn:aws:ecr:ap-south-1:862994312911:repository/dusttrack-backend",
+                "arn:aws:ecr:ap-south-1:862994312911:repository/dusttrack-ai"
+            ],
+            "Sid": "EcrPushPull"
+        },
+        {
+            "Action": "eks:DescribeCluster",
+            "Effect": "Allow",
+            "Resource": "arn:aws:eks:ap-south-1:862994312911:cluster/dusttrack-dev",
+            "Sid": "EksDescribe"
+        }
+    ]
+}
+
+### IRSA roles  (17:47:56Z)
+$ aws iam list-roles --query "Roles[?starts_with(RoleName,'dusttrack-dev')].RoleName" --output text | tr '\t' '\n'
+dusttrack-dev-api-lambda-role
+dusttrack-dev-aws-lb-controller
+dusttrack-dev-cloudwatch-agent
+dusttrack-dev-cluster-20261211173312738000000002
+dusttrack-dev-ebs-csi
+dusttrack-dev-efs-csi
+dusttrack-dev-eventbridge-sfn-role
+dusttrack-dev-external-secrets
+dusttrack-dev-github-actions
+dusttrack-dev-sfn-role
+dusttrack-dev-workflow-lambda-role
+
+### ECR repositories: immutable tags, scan on push, encryption  (17:47:59Z)
+$ aws ecr describe-repositories --region ap-south-1 --query 'repositories[].{Repo:repositoryName,Tags:imageTagMutability,ScanOnPush:imageScanningConfiguration.scanOnPush,Encryption:encryptionConfiguration.encryptionType}' --output table
+-----------------------------------------------------------------
+|                     DescribeRepositories                      |
++------------+----------------------+-------------+-------------+
+| Encryption |        Repo          | ScanOnPush  |    Tags     |
++------------+----------------------+-------------+-------------+
+|  AES256    |  dusttrack-ai        |  True       |  IMMUTABLE  |
+|  AES256    |  dusttrack-frontend  |  True       |  IMMUTABLE  |
+|  AES256    |  dusttrack-backend   |  True       |  IMMUTABLE  |
++------------+----------------------+-------------+-------------+
+
+### ECR scan-on-push results  (17:48:00Z)
+$ for r in frontend backend ai; do aws ecr describe-images --repository-name dusttrack-$r --region ap-south-1 --query 'imageDetails[].{Repo:repositoryName,Tags:join(`,`,imageTags),Scan:imageScanStatus.status,Findings:imageScanFindingsSummary.findingSeverityCounts}' --output json; done
+[
+    {
+        "Repo": "dusttrack-frontend",
+        "Tags": "1.3.0,1.3.1",
+        "Scan": null,
+        "Findings": null
+    }
+]
+[
+    {
+        "Repo": "dusttrack-backend",
+        "Tags": "1.3.0",
+        "Scan": null,
+        "Findings": null
+    }
+]
+[
+    {
+        "Repo": "dusttrack-ai",
+        "Tags": "1.3.0",
+        "Scan": null,
+        "Findings": null
+    }
+]
+
+### WAF web ACL rules  (17:48:03Z)
+$ aws wafv2 get-web-acl --scope REGIONAL --region ap-south-1 --name dusttrack-dev-alb --id f4561e4f-20cc-4238-ade6-16a5bbe60f3b --query WebACL.{Name:Name,DefaultAction:DefaultAction,Rules:Rules[].{Name:Name,Priority:Priority,Statement:keys(Statement)}} --output json
+{
+    "Name": "dusttrack-dev-alb",
+    "DefaultAction": {
+        "Allow": {}
+    },
+    "Rules": [
+        {
+            "Name": "aws-ip-reputation",
+            "Priority": 10,
+            "Statement": [
+                "ManagedRuleGroupStatement"
+            ]
+        },
+        {
+            "Name": "aws-known-bad-inputs",
+            "Priority": 20,
+            "Statement": [
+                "ManagedRuleGroupStatement"
+            ]
+        },
+        {
+            "Name": "aws-common-rule-set",
+            "Priority": 30,
+            "Statement": [
+                "ManagedRuleGroupStatement"
+            ]
+        },
+        {
+            "Name": "rate-limit-per-ip",
+            "Priority": 40,
+            "Statement": [
+                "RateBasedStatement"
+            ]
+        }
+    ]
+}
+
+### CloudTrail trail  (17:48:04Z)
+$ aws cloudtrail describe-trails --region ap-south-1 --query 'trailList[].{Name:Name,MultiRegion:IsMultiRegionTrail,LogValidation:LogFileValidationEnabled,Kms:KmsKeyId}' --output table; aws cloudtrail get-trail-status --name dusttrack-dev-audit --region ap-south-1 --query '{IsLogging:IsLogging}' --output text
+---------------------------------------------------------------------------------------------------
+|                                         DescribeTrails                                          |
++---------------+---------------------------------------------------------------------------------+
+|  Kms          |  arn:aws:kms:ap-south-1:862994312911:key/b911eb0d-9666-4b5b-8a6b-2982bf35ea96   |
+|  LogValidation|  True                                                                           |
+|  MultiRegion  |  True                                                                           |
+|  Name         |  dusttrack-dev-audit                                                            |
++---------------+---------------------------------------------------------------------------------+
+True

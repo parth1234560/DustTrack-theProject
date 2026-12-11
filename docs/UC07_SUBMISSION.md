@@ -2,7 +2,7 @@
 
 **Course:** IT317E DevOps Engineering · **Use case:** UC07 (Unit 4, CO4) · **Rubric:** 70 marks
 
-> **Status (be precise in the viva):** on 2026-12-11 DustTrack was **deployed and verified on Amazon EKS** (cluster `dusttrack-dev`, ap-south-1, Kubernetes 1.36, 2 × m7i-flex.large, app `1.2.0` from ECR, Cognito sign-in, HTTPS ALB with AWS WAF): both roles signed in, a photo was assessed end to end by Ollama (~2 min on CPU), and rolling update, rollback, self-healing, crash restart and HPA scale-out/in were recorded with zero failed requests (§4a). The stack was then **destroyed to stop billing** (clean-up evidence in `docs/evidence/`); it is rebuilt for the demo in about 45 minutes (§5). The GitHub Actions pipeline runs tests and scans on every push; its build and deploy jobs run once the repository variables are set.
+> **Status (be precise in the viva):** DustTrack is **live on Amazon EKS** since 2026-12-11 17:33 UTC after a full redeployment from zero (cluster `dusttrack-dev`, ap-south-1, Kubernetes 1.36, 2 × m7i-flex.large, app `1.4.0` from ECR, Cognito sign-in, HTTPS ALB with AWS WAF): 152 resources created by Terraform, 22/22 end-to-end checks passed (Cognito, 401/403 cases, upload, Ollama assessment in ~3 min on CPU, priority score, supervisor review), and rolling update, rollback, failed-deploy recovery, self-healing, crash restart and HPA scale-out/in were recorded. Results, the five problems found and fixed during the redeployment (including alarm e-mails that had never been delivered), and what remains manual: [LIVE_DEPLOYMENT_REPORT.md](LIVE_DEPLOYMENT_REPORT.md). An earlier build of the same day was verified and destroyed; its evidence is kept as `*-first-build-*` files (§4a). It stays up until `scripts/eks/down.sh` is run.
 
 ## 1. Problem and requirements
 
@@ -126,7 +126,7 @@ PDBs: frontend, ai-service (minAvailable 1) · replicas spread over both nodes �
 | 8 | Docs and Git (5) | README, this document, [EKS_DEPLOYMENT.md](EKS_DEPLOYMENT.md); §8 branching; small, descriptive commits |
 | 9 | Demo and viva (7) | §5 runbook; recorded runs in `docs/evidence/`; §9 viva notes |
 
-## 4a. Recorded evidence (live cluster, 2026-12-11)
+## 4a. Recorded evidence (first build, 2026-12-11 morning; redeployment results in LIVE_DEPLOYMENT_REPORT.md)
 
 Recorded with `scripts/eks/evidence.sh`; the full output is in [docs/evidence/](evidence/). A probe requested `https://<ALB>/healthz` every 0.5 s during each change.
 
@@ -176,7 +176,7 @@ scripts/eks/demo.sh rollback frontend               # or Actions -> Rollback
 scripts/eks/down.sh                                 # deletes ALB/volumes, terraform destroy, writes evidence
 ```
 
-*Re-record at any time:* `scripts/eks/evidence.sh all` (about 10 minutes). *Also capture live:* screenshots of `kubectl get nodes,pods,hpa,ingress`, the HPA scaling, `rollout history` before/after rollback, a green pipeline run, the dashboard, an alarm e-mail and `docs/evidence/cleanup-*.txt`.
+*Re-record at any time:* `ROLLOUT_TO_TAG=<second tag> scripts/eks/evidence.sh all` (about 25 minutes; output in rubric-numbered folders). *Also capture live:* screenshots of `kubectl get nodes,pods,hpa,ingress`, the HPA scaling, `rollout history` before/after rollback, a green pipeline run, the dashboard, an alarm e-mail and `docs/evidence/13-cleanup/cleanup-*.txt`.
 
 ## 6. Cost estimate (ap-south-1, on-demand, approximate)
 
@@ -185,7 +185,7 @@ Verify with the [AWS Pricing Calculator](https://calculator.aws/) before the dem
 | Item | Quantity | Approx. USD / hour |
 | --- | --- | --- |
 | EKS control plane | 1 cluster | 0.10 |
-| EC2 m7i-flex.large (node group; Free Tier eligible, may be covered by credits) | 2 | ~0.17 |
+| EC2 m7i-flex.large (node group; Free Tier eligible, may be covered by credits) | 2 | ~0.20 |
 | NAT gateway | 1 (+ data processed) | ~0.06 |
 | Application Load Balancer | 1 (+ LCUs) | ~0.03 |
 | EBS gp3 | 2×50 GB nodes + 25 GB PVCs | ~0.02 |
@@ -193,9 +193,9 @@ Verify with the [AWS Pricing Calculator](https://calculator.aws/) before the dem
 | Public IPv4 addresses (NAT, ALB) | ~3 | ~0.015 |
 | CloudTrail (first management-event trail free) + S3 log storage, Cognito (free tier) | small | <0.01 |
 | EFS, KMS, Secrets Manager, CloudWatch logs/metrics, ECR storage | small | ~0.03 |
-| **Total while running** | | **≈ 0.43 / hour** |
+| **Total while running** | | **≈ 0.48 / hour** (details: [AWS_COST_ESTIMATE.md](AWS_COST_ESTIMATE.md)) |
 
-* One demo day (about 8 hours): **about USD 3–4**. Left running for a month: **about USD 310**, so destroy after use.
+* One demo day (about 8 hours): **about USD 4**. Left running for a month: **about USD 350**, so destroy after use.
 * Biggest one-off data cost: the first model download (3.2 GB) through the NAT gateway, about USD 0.20.
 * Guardrail: AWS Budget `dusttrack-dev-monthly` (USD 50/month; e-mail at 50 %, 80 %, 100 % actual and 100 % forecast).
 * Hygiene: every resource carries `Project`, `Environment`, `Owner`, `UseCase=UC07`, `ManagedBy` tags (Terraform `default_tags`; the ALB gets tags from the Ingress annotation). `down.sh` removes everything, including the ECR repositories, and records a check of what is left.

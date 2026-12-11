@@ -1,0 +1,58 @@
+# DustTrack UC07 evidence: hpa-scaling
+# cluster dusttrack-dev, namespace dusttrack, Fri Dec 11 18:12:23 UTC 2026
+# command: scripts/eks/evidence.sh all
+
+### HPA before load  (18:12:23Z)
+NAME         REFERENCE               TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+ai-service   Deployment/ai-service   cpu: 4%/60%   2         4         2          25m
+frontend     Deployment/frontend     cpu: 2%/60%   2         6         2          25m
+NAME                          CPU(cores)   MEMORY(bytes)   
+ai-service-77584ccbf8-vzv5n   4m           67Mi            
+backend-89cb595f4-24v5s       3m           88Mi            
+frontend-5d99ffd6df-g7sll     1m           4Mi             
+frontend-5d99ffd6df-kgf45     1m           3Mi             
+ollama-5fc877b4b8-xtz89       6m           4550Mi          
+
+### Start 3 load generators against the frontend  (18:12:26Z)
+Warning: would violate PodSecurity "restricted:latest": allowPrivilegeEscalation != false (container "busybox" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container "busybox" must set securityContext.capabilities.drop=["ALL"]), runAsNonRoot != true (pod or container "busybox" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container "busybox" must set securityContext.seccompProfile.type to "RuntimeDefault" or "Localhost")
+deployment.apps/load-generator created
+18:12:42Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     2     26m
+18:13:00Z  frontend   Deployment/frontend   cpu: 76%/60%   2     6     2     26m
+18:13:17Z  frontend   Deployment/frontend   cpu: 105%/60%   2     6     3     26m
+NAME                        READY   STATUS    RESTARTS   AGE     IP             NODE                                         NOMINATED NODE   READINESS GATES
+frontend-5d99ffd6df-g7sll   1/1     Running   0          98s     10.40.7.187    ip-10-40-5-92.ap-south-1.compute.internal    <none>           1/1
+frontend-5d99ffd6df-gqbmq   1/1     Running   0          16s     10.40.14.82    ip-10-40-5-92.ap-south-1.compute.internal    <none>           0/1
+frontend-5d99ffd6df-jggrv   1/1     Running   0          31s     10.40.18.17    ip-10-40-16-58.ap-south-1.compute.internal   <none>           1/1
+frontend-5d99ffd6df-kgf45   1/1     Running   0          4m22s   10.40.21.138   ip-10-40-16-58.ap-south-1.compute.internal   <none>           1/1
+
+### Stop the load; HPA scales back in after its stabilisation window (120 s)  (18:13:21Z)
+deployment.apps "load-generator" deleted
+18:13:38Z  frontend   Deployment/frontend   cpu: 95%/60%   2     6     4     27m
+18:13:55Z  frontend   Deployment/frontend   cpu: 70%/60%   2     6     5     27m
+18:14:13Z  frontend   Deployment/frontend   cpu: 39%/60%   2     6     5     27m
+18:14:30Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     5     27m
+18:14:48Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     5     28m
+18:15:05Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     5     28m
+18:15:23Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     5     28m
+18:15:40Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     5     29m
+18:15:58Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     5     29m
+18:16:15Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     4     29m
+18:16:32Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     4     29m
+18:16:50Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     4     30m
+18:17:07Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     3     30m
+18:17:25Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     3     30m
+18:17:42Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     3     31m
+18:18:00Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     3     31m
+18:18:17Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     2     31m
+Events:
+  Type     Reason                        Age                  From                       Message
+  ----     ------                        ----                 ----                       -------
+  Normal   SuccessfulRescale             31m                  horizontal-pod-autoscaler  New size: 2; reason: Current number of replicas below Spec.MinReplicas
+  Warning  FailedGetResourceMetric       8m31s (x2 over 31m)  horizontal-pod-autoscaler  failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+  Warning  FailedComputeMetricsReplicas  8m31s (x2 over 31m)  horizontal-pod-autoscaler  invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+  Normal   SuccessfulRescale             5m31s                horizontal-pod-autoscaler  New size: 3; reason: cpu resource utilization (percentage of request) above target
+  Normal   SuccessfulRescale             5m16s                horizontal-pod-autoscaler  New size: 4; reason: cpu resource utilization (percentage of request) above target
+  Normal   SuccessfulRescale             4m46s                horizontal-pod-autoscaler  New size: 5; reason: cpu resource utilization (percentage of request) above target
+  Normal   SuccessfulRescale             2m31s                horizontal-pod-autoscaler  New size: 4; reason: All metrics below target
+  Normal   SuccessfulRescale             91s                  horizontal-pod-autoscaler  New size: 3; reason: All metrics below target
+  Normal   SuccessfulRescale             30s                  horizontal-pod-autoscaler  New size: 2; reason: All metrics below target

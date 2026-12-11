@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared helpers for scripts/eks/*.sh (sourced, not executed).
 set -euo pipefail
 

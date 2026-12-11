@@ -6,6 +6,7 @@ source "$(dirname "$0")/common.sh"
 : "${AWS_ACCOUNT_ID:?set AWS_ACCOUNT_ID}" "${AWS_REGION:?set AWS_REGION}" "${ACM_CERTIFICATE_ARN:?set ACM_CERTIFICATE_ARN}" "${WAF_ACL_ARN:?set WAF_ACL_ARN}"
 IMAGE_TAG="${IMAGE_TAG:-1.0.0}"
 CHANGE_CAUSE="${CHANGE_CAUSE:-deploy $IMAGE_TAG}"
+CLUSTER_NAME="${CLUSTER_NAME:-dusttrack-dev}"   # names the ALB: <CLUSTER_NAME>-alb
 
 if command -v kubectl >/dev/null 2>&1; then build() { kubectl kustomize "$ROOT/k8s"; }
 elif command -v kustomize >/dev/null 2>&1; then build() { kustomize build "$ROOT/k8s"; }
@@ -14,6 +15,7 @@ else die "kubectl or kustomize is required"; fi
 out="$(build | sed -E \
   -e "s#<AWS_ACCOUNT_ID>#${AWS_ACCOUNT_ID}#g" \
   -e "s#<AWS_REGION>#${AWS_REGION}#g" \
+  -e "s#<CLUSTER_NAME>#${CLUSTER_NAME}#g" \
   -e "s#<ACM_CERTIFICATE_ARN>#${ACM_CERTIFICATE_ARN}#g" \
   -e "s#<WAF_ACL_ARN>#${WAF_ACL_ARN}#g" \
   -e "s#(/dusttrack-(frontend|backend|ai)):1\.0\.0\$#\1:${IMAGE_TAG}#")"

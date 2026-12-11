@@ -72,6 +72,24 @@ data "aws_iam_policy_document" "key" {
       values   = [var.account_id]
     }
   }
+
+  # CloudWatch alarms publish to the KMS-encrypted SNS alarm topic. The AWS-managed
+  # alias/aws/sns key cannot grant this, so alarm e-mails failed with
+  # "CloudWatch Alarms does not have authorization to access the SNS topic encryption key".
+  statement {
+    sid       = "CloudWatchAlarmsToEncryptedSns"
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey*"]
+    resources = ["*"]
+    principals {
+      type        = "Service"
+      identifiers = ["cloudwatch.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [var.account_id]
+    }
+  }
 }
 
 resource "aws_kms_key" "this" {

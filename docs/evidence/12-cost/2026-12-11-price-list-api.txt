@@ -1,0 +1,100 @@
+# AWS Price List API, ap-south-1 on-demand, queried 2026-12-11 (input to docs/AWS_COST_ESTIMATE.md)
+# script: aws pricing get-products --region us-east-1 ... (filters per service)
+EC2 m7i-flex.large Linux     0.1007500000 per Hrs        $0.10075 per On Demand Linux m7i-flex.large Instance Hour
+NAT gateway                  0.0560000000 per GB         Charge for per GB data processed by NAT Gateways
+NAT gateway                  0.0560000000 per Hrs        $0.056 per NAT Gateway Hour
+NAT gateway                  0.0560000000 per GB         $0.056 per GB Data Processed by NAT Gateways
+EBS gp3                      0.0912000000 per GB-Mo      $0.0912 per GB-month of General Purpose (gp3) provisioned storage - Asia Pacific (Mumbai)
+EBS gp3                      0.1824000000 per GB-Mo      $0.1824 per GB-month of General Purpose (gp3) with multi-az-1 configuration provisioned st
+ALB                          0.0053000000 per Hrs        $0.0053 per associated Application load balancer Trust Store unit-hour 
+ALB                          0.0080000000 per LCU-Hrs    $0.008 per used Application load balancer capacity unit-hour (or partial hour)
+ALB                          0.0080000000 per ReservedLCU-Hr $0.008 per reserved Application load balancer capacity unit-hour
+ALB                          0.0239000000 per Hrs        $0.0239 per Application LoadBalancer-hour (or partial hour)
+EFS                          0.0145000000 per GB-Mo      $0.0145 per GB-Mo for One Zone-Infrequent Access Storage in Asia Pacific (Mumbai)
+EFS                          0.0110000000 per GB         USD $0.011 per GB for Infrequent Access reads (APS3)
+EFS                          0.0100000000 per GB-Mo      USD $0.01 per GB-Mo for Archive storage (APS3)
+EFS                          0.0700000000 per GB         USD $0.07 per GB for Elastic Throughput writes (APS3)
+EFS                          0.0200000000 per GB-Mo      USD $0.02 per GB-Mo for Infrequent Access usage from small file rounding (<128 KB) with El
+EFS                          0.0272000000 per GB-Mo      USD $0.0272 per GB-Mo for Standard-Infrequent Access storage (APS3)
+EFS                          0.1760000000 per GB-Mo      $0.176 per GB-Mo for One Zone Storage in Asia Pacific (Mumbai)
+EFS                          0.0272000000 per GB-Mo      USD $0.0272 per GB-Mo for Infrequent Access usage from small file rounding (<128 KB) (APS3
+EFS                          0.0200000000 per GB-Mo      USD $0.02 per GB-Mo for Infrequent Access storage with Elastic Throughput (APS3)
+EFS                          0.0100000000 per GB-Mo      USD $0.01 per GB-Mo for prorated Archive usage for small file rounding on early deletions 
+EFS                          0.0110000000 per GB         USD $0.011 per GB for Infrequent Access writes (APS3)
+EFS                          0.0330000000 per GB         USD $0.033 per GB-Mo for Archive writes/tiering (APS3)
+EFS                          0.0100000000 per GB-Mo      USD $0.01 per GB-Mo for Archive usage from small file rounding (<128 KB) (APS3)
+EFS                          0.3300000000 per GB-Mo      USD $0.33 per GB-Mo for Standard storage (APS3)
+EFS                          0.0330000000 per GB         USD $0.033 per GB-Mo for Archive reads (APS3)
+EFS                          0.0300000000 per GB         USD $0.03 per GB for Elastic Throughput reads (APS3)
+Public IPv4                  0.0050000000 per Hrs        $0.005 per Idle public IPv4 address per hour
+Public IPv4                  0.0050000000 per Hrs        $0.005 per In-use public IPv4 address per hour
+CloudWatch logs              0.0670000000 per GB         $0.067 per GB for over 50TB of APS3-VendedLogIA-Bytes-WAFLogs in Asia Pacific (Mumbai)
+CloudWatch logs              0.1010000000 per GB         $0.101 per GB for the next 20TB of APS3-VendedLogIA-Bytes-WAFLogs in Asia Pacific (Mumbai)
+CloudWatch logs              0.3350000000 per GB         $0.335 per GB for the first 10TB of APS3-VendedLogIA-Bytes-WAFLogs in Asia Pacific (Mumbai
+CloudWatch logs              0.2010000000 per GB         $0.201 per GB for the next 20TB of APS3-VendedLogIA-Bytes-WAFLogs in Asia Pacific (Mumbai)
+CloudWatch logs              0.3350000000 per GB         $0.335 per GB custom log data ingested in Essentials log class -Asia Pacific (Mumbai)
+CloudWatch logs              0.0067000000 per GB         $0.0067 per GB log data scanned by CloudWatch Logs Insights queries - Asia Pacific (Mumbai
+CloudWatch logs              0.0750000000 per GB         $0.075 per GB of CloudFront log data delivered to Kinesis Firehose for the next 20TB  -  A
+CloudWatch logs              0.2500000000 per GB         $0.25 per GB of CloudFront log data delivered to Kinesis Firehose for the first 10TB  -  A
+CloudWatch logs              0.0500000000 per GB         $0.05 per GB of CloudFront log data delivered to Kinesis Firehose over 50TB  -  Asia Pacif
+CloudWatch logs              0.1500000000 per GB         $0.15 per GB of CloudFront log data delivered to Kinesis Firehose for the next 20TB  -  As
+CloudWatch logs              0.3350000000 per GB         $0.335 per GB of log data delivered to Kinesis Firehose for the first 10TB - Asia Pacific 
+CloudWatch logs              0.1010000000 per GB         $0.101 per GB of log data delivered to Kinesis Firehose for the next 20TB - Asia Pacific (
+CloudWatch logs              0.2010000000 per GB         $0.201 per GB of log data delivered to Kinesis Firehose for the next 20TB - Asia Pacific (
+CloudWatch logs              0.0670000000 per GB         $0.067 per GB of log data delivered to Kinesis Firehose over 50TB - Asia Pacific (Mumbai)
+CloudWatch logs              0.3350000000 per GB         $0.335 per GB of APS3-DataProcessingOtelEss-Bytes in Asia Pacific (Mumbai)
+CloudWatch logs              0.0100000000 per minutes    $0.01 per minute of CloudWatch Logs Live Tail session - Asia Pacific (Mumbai)
+CloudWatch logs              0.1010000000 per GB         $0.101 per GB for the next 20TB of vended log data delivered to S3 per month in Asia Pacif
+CloudWatch logs              0.2010000000 per GB         $0.201 per GB for the next 20TB of vended log data delivered to S3 per month in Asia Pacif
+CloudWatch logs              0.3350000000 per GB         $0.335 per GB for the first 10TB of vended log data delivered to S3 per month in Asia Paci
+CloudWatch logs              0.0670000000 per GB         $0.067 per GB for over 50TB of vended log data delivered to S3 per month in Asia Pacific (
+CloudWatch logs              0.0750000000 per GB         $0.075 per GB for the next 20TB of vended log data delivered to Kinesis Firehose per month
+CloudWatch logs              0.0500000000 per GB         $0.05 per GB for over 50TB of vended log data delivered to Kinesis Firehose per month in A
+CloudWatch logs              0.1500000000 per GB         $0.15 per GB for the next 20TB of vended log data delivered to Kinesis Firehose per month 
+CloudWatch logs              0.2500000000 per GB         $0.25 per GB for the first 10TB of vended log data delivered to Kinesis Firehose per month
+CloudWatch logs              0.0670000000 per GB         $0.067 per GB for over 50TB of vended log data delivered to Kinesis Firehose per month in 
+CloudWatch logs              0.3350000000 per GB         $0.335 per GB for the first 10TB of vended log data delivered to Kinesis Firehose per mont
+CloudWatch logs              0.2010000000 per GB         $0.201 per GB for the next 20TB of vended log data delivered to Kinesis Firehose per month
+CloudWatch logs              0.1010000000 per GB         $0.101 per GB for the next 20TB of vended log data delivered to Kinesis Firehose per month
+CloudWatch logs              0.0580000000 per GB         $0.058 per GB of log data converted to Parquet format - Asia Pacific (Mumbai)
+CloudWatch logs              0.0670000000 per GB         $0.067 per GB of log data delivered to S3 over 50TB - Asia Pacific (Mumbai)
+CloudWatch logs              0.1010000000 per GB         $0.101 per GB of log data delivered to S3 for the next 20TB - Asia Pacific (Mumbai)
+CloudWatch logs              0.3350000000 per GB         $0.335 per GB of log data delivered to S3 for the first 10TB - Asia Pacific (Mumbai)
+CloudWatch logs              0.2010000000 per GB         $0.201 per GB of log data delivered to S3 for the next 20TB - Asia Pacific (Mumbai)
+CloudWatch logs              0.1340000000 per GB         $0.134 per GB for the next 20TB of vended log data ingested to CloudWatch logs per month i
+CloudWatch logs              0.3350000000 per GB         $0.335 per GB for the next 20TB of vended log data ingested to CloudWatch logs per month i
+CloudWatch logs              0.6700000000 per GB         $0.67 per GB for the first 10TB of vended log data ingested to CloudWatch logs per month i
+CloudWatch logs              0.0670000000 per GB         $0.067 per GB for over 50TB of vended log data ingested to CloudWatch logs per month in As
+CloudWatch logs              0.5000000000 per GB         $0.50 per GB for the first 10TB of vended log data ingested to CloudWatch logs per month i
+CloudWatch logs              0.1000000000 per GB         $0.10 per GB for the next 20TB of vended log data ingested to CloudWatch logs per month in
+CloudWatch logs              0.0500000000 per GB         $0.05 per GB for over 50TB of vended log data ingested to CloudWatch logs per month in Asi
+CloudWatch logs              0.2500000000 per GB         $0.25 per GB for the next 20TB of vended log data ingested to CloudWatch logs per month in
+CloudWatch logs              0.3350000000 per GB         $0.335 per GB of APS3-DataProcessingOtelIA-Bytes in Asia Pacific (Mumbai)
+CloudWatch logs              0.6700000000 per GB         $0.67 per GB of APS3-DataProcessingOtel-Bytes in Asia Pacific (Mumbai)
+CloudWatch logs              0.0500000000 per GB         $0.05 per GB of APS3-CentralizedBytes in Asia Pacific (Mumbai)
+CloudWatch logs              0.1340000000 per GB         $0.134 per GB of vended logs ingested in Standard log class for the next 20TB - Asia Pacif
+CloudWatch logs              0.0670000000 per GB         $0.067 per GB of vended logs ingested in Standard log class over 50TB - Asia Pacific (Mumb
+CloudWatch logs              0.3350000000 per GB         $0.335 per GB of vended logs ingested in Standard log class for the next 20TB - Asia Pacif
+CloudWatch logs              0.6700000000 per GB         $0.67 per GB of vended logs ingested in Standard log class for the first 10TB - Asia Pacif
+CloudWatch logs              0.6700000000 per GB         $0.67 per GB custom log data ingested in Standard log class - Asia Pacific (Mumbai)
+CloudWatch logs              0.0050000000 per GB         $0.005 per GB of log data scanned by CloudWatch Log Analytics and CloudWatch Logs Insights
+CloudWatch logs              0.0500000000 per GB         $0.05 per GB of CloudFront vended logs ingested in Essentials log class over 50TB  -  Asia
+CloudWatch logs              0.1500000000 per GB         $0.15 per GB of CloudFront vended logs ingested in Essentials log class for the next 20TB 
+CloudWatch logs              0.2500000000 per GB         $0.25 per GB of CloudFront vended logs ingested in Essentials log class for the first 10TB
+CloudWatch logs              0.0750000000 per GB         $0.075 per GB of CloudFront vended logs ingested in Essentials log class for the next 20TB
+CloudWatch logs              0.1010000000 per GB         $0.101 per GB of vended logs ingested in Essentials log class for the next 20TB - Asia Pac
+CloudWatch logs              0.0670000000 per GB         $0.067 per GB of vended logs ingested in Essentials log class over 50TB - Asia Pacific (Mu
+CloudWatch logs              0.3350000000 per GB         $0.335 per GB of vended logs ingested in Essentials log class for the first 10TB - Asia Pa
+CloudWatch logs              0.2010000000 per GB         $0.201 per GB of vended logs ingested in Essentials log class for the next 20TB - Asia Pac
+CloudWatch logs              0.1500000000 per GB         $0.15 per GB for the next 20TB of APS3-VendedLogIA-Bytes-MTLogs in Asia Pacific (Mumbai)
+CloudWatch logs              0.0750000000 per GB         $0.075 per GB for the next 20TB of APS3-VendedLogIA-Bytes-MTLogs in Asia Pacific (Mumbai)
+CloudWatch logs              0.2500000000 per GB         $0.25 per GB for the first 10TB of APS3-VendedLogIA-Bytes-MTLogs in Asia Pacific (Mumbai)
+CloudWatch logs              0.0500000000 per GB         $0.05 per GB for over 50TB of APS3-VendedLogIA-Bytes-MTLogs in Asia Pacific (Mumbai)
+CloudWatch logs              0.0500000000 per GB         $0.05 per GB for over 50TB of vended log data delivered to S3 per month in Asia Pacific (M
+CloudWatch logs              0.2500000000 per GB         $0.25 per GB for the first 10TB of vended log data delivered to S3 per month in Asia Pacif
+CloudWatch logs              0.0750000000 per GB         $0.075 per GB for the next 20TB of vended log data delivered to S3 per month in Asia Pacif
+CloudWatch logs              0.1500000000 per GB         $0.15 per GB for the next 20TB of vended log data delivered to S3 per month in Asia Pacifi
+CloudWatch logs              0.0500000000 per GB         $0.05 per GB of CloudFront vended logs ingested in Standard log class over 50TB  -  Asia P
+CloudWatch logs              0.5000000000 per GB         $0.50 per GB of CloudFront vended logs ingested in Standard log class for the first 10TB  
+CloudWatch logs              0.2500000000 per GB         $0.25 per GB of CloudFront vended logs ingested in Standard log class for the next 20TB  -
+CloudWatch logs              0.1000000000 per GB         $0.10 per GB of CloudFront vended logs ingested in Standard log class for the next 20TB  -

@@ -1,40 +1,12 @@
-# Namespace guardrails and availability rules.
+# Availability rules for voluntary disruptions.
 #
-# LimitRange: defaults for containers that declare no resources (e.g. the
-#   busybox load generator of the HPA demo) and a per-container ceiling.
-# ResourceQuota: caps the namespace at the HPA maximums plus rolling-update
-#   surge and the demo load generator, so a runaway workload cannot starve the
-#   nodes (2 x m7i-flex.large: ~3.8 vCPU / ~14 GiB allocatable).
 # PodDisruptionBudgets: node drains and upgrades keep at least one frontend and
 #   one ai-service pod serving. backend and Ollama are single-replica by design
 #   (SQLite, RWO model volume), so no PDB: a PDB would block every drain.
-apiVersion: v1
-kind: LimitRange
-metadata:
-  name: container-defaults
-spec:
-  limits:
-    - type: Container
-      defaultRequest: { cpu: 50m, memory: 64Mi }
-      default: { cpu: 500m, memory: 256Mi }
-      max: { cpu: "4", memory: 8Gi }
----
-apiVersion: v1
-kind: ResourceQuota
-metadata:
-  name: dusttrack-quota
-spec:
-  hard:
-    requests.cpu: "4"
-    requests.memory: 12Gi
-    limits.cpu: "16"
-    limits.memory: 20Gi
-    pods: "25"
-    persistentvolumeclaims: "5"
-    requests.storage: 60Gi
-    services.loadbalancers: "0"     # only the ALB Ingress exposes the app
-    services.nodeports: "0"
----
+#
+# The namespace's ResourceQuota and LimitRange are NOT here: they are platform
+# guardrails owned by Terraform (infra/eks/modules/platform), because the CI/CD
+# role may not change them (it must not be able to raise its own limits).
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:

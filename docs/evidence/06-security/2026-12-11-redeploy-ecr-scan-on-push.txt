@@ -1,0 +1,21 @@
+# ECR basic scan-on-push results for the deployed 1.4.0 images, 2026-12-11T18:25:46Z
+# Trivy (CI gate) counts only vulnerabilities WITH a fixed version; ECR basic scanning also lists unfixed ones.
+
+=== dusttrack-frontend:1.4.0
+status: COMPLETE | counts: {}
+
+=== dusttrack-backend:1.4.0
+status: COMPLETE | counts: {'HIGH': 5, 'MEDIUM': 2}
+  HIGH     CVE-2026-78409     util-linux 2.41.5-0+deb13u1
+  HIGH     CVE-2026-148636    perl 5.40.1-6+deb13u1
+  HIGH     CVE-2026-78410     util-linux 2.41.5-0+deb13u1
+  HIGH     CVE-2026-78408     util-linux 2.41.5-0+deb13u1
+  HIGH     CVE-2026-76642     util-linux 2.41.5-0+deb13u1
+
+=== dusttrack-ai:1.4.0
+status: COMPLETE | counts: {'HIGH': 5, 'MEDIUM': 2}
+  HIGH     CVE-2026-78410     util-linux 2.41.5-0+deb13u1
+  HIGH     CVE-2026-78409     util-linux 2.41.5-0+deb13u1
+  HIGH     CVE-2026-76642     util-linux 2.41.5-0+deb13u1
+  HIGH     CVE-2026-78408     util-linux 2.41.5-0+deb13u1
+  HIGH     CVE-2026-148636    perl 5.40.1-6+deb13u1

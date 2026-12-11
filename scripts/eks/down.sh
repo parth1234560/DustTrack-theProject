@@ -20,7 +20,7 @@ kubectl -n "$NS" delete deployment load-generator --ignore-not-found || true
 log "Wait for the load balancer to disappear"
 for _ in $(seq 1 30); do
   left="$(aws elbv2 describe-load-balancers --region "$AWS_REGION" \
-    --query "LoadBalancers[?contains(LoadBalancerName, 'k8s-dusttrac')].LoadBalancerName" --output text)"
+    --query "LoadBalancers[?contains(LoadBalancerName, 'dusttrack') || contains(LoadBalancerName, 'k8s-dusttrac')].LoadBalancerName" --output text)"
   [ -z "$left" ] && break
   echo "  still present: $left"; sleep 10
 done
@@ -29,12 +29,12 @@ log "Terraform destroy"
 terraform -chdir="$TF_DIR" destroy -input=false -auto-approve
 
 log "Clean-up evidence"
-mkdir -p "$ROOT/docs/evidence"
-evidence="$ROOT/docs/evidence/cleanup-$(date +%Y%m%d-%H%M%S).txt"
+mkdir -p "$ROOT/docs/evidence/13-cleanup"
+evidence="$ROOT/docs/evidence/13-cleanup/cleanup-$(date +%Y%m%d-%H%M%S).txt"
 {
   echo "DustTrack clean-up check - $(date -u +%Y-%m-%dT%H:%M:%SZ) - account $AWS_ACCOUNT_ID region $AWS_REGION"
   echo "--- EKS clusters";            aws eks list-clusters --region "$AWS_REGION" --output text
-  echo "--- Load balancers (k8s-*)";  aws elbv2 describe-load-balancers --region "$AWS_REGION" --query "LoadBalancers[?starts_with(LoadBalancerName,'k8s-')].LoadBalancerName" --output text
+  echo "--- Load balancers (dusttrack / k8s-*)";  aws elbv2 describe-load-balancers --region "$AWS_REGION" --query "LoadBalancers[?starts_with(LoadBalancerName,'k8s-') || contains(LoadBalancerName,'dusttrack')].LoadBalancerName" --output text
   echo "--- EBS volumes from PVCs";   aws ec2 describe-volumes --region "$AWS_REGION" --filters "Name=tag:kubernetes.io/created-for/pvc/namespace,Values=$NS" --query 'Volumes[].VolumeId' --output text
   echo "--- NAT gateways (available)"; aws ec2 describe-nat-gateways --region "$AWS_REGION" --filter "Name=state,Values=available" "Name=tag:Project,Values=dusttrack" --query 'NatGateways[].NatGatewayId' --output text
   echo "--- Resources still tagged Project=dusttrack, UseCase=UC07"

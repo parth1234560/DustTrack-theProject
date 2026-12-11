@@ -1,0 +1,280 @@
+# DustTrack ESE snapshot - cluster dusttrack-dev, region ap-south-1, 2026-12-11T18:19:28Z
+
+### EKS cluster  (18:19:28Z)
+$ aws eks describe-cluster --name dusttrack-dev --region ap-south-1 --query 'cluster.{Name:name,Version:version,Status:status,Endpoint:endpoint,PublicCIDRs:join(`,`,resourcesVpcConfig.publicAccessCidrs),SecretsEncryption:encryptionConfig[0].resources[0],Logging:join(`,`,logging.clusterLogging[?enabled].types[])}' --output table
+----------------------------------------------------------------------------------------------------
+|                                          DescribeCluster                                         |
++-------------------+------------------------------------------------------------------------------+
+|  Endpoint         |  https://834DFA40779387B78D5C690915A52BDD.sk1.ap-south-1.eks.amazonaws.com   |
+|  Logging          |  api,audit,authenticator                                                     |
+|  Name             |  dusttrack-dev                                                               |
+|  PublicCIDRs      |  0.0.0.0/0                                                                   |
+|  SecretsEncryption|  secrets                                                                     |
+|  Status           |  ACTIVE                                                                      |
+|  Version          |  1.36                                                                        |
++-------------------+------------------------------------------------------------------------------+
+
+### Managed node group  (18:19:30Z)
+$ aws eks describe-nodegroup --cluster-name dusttrack-dev --nodegroup-name $(aws eks list-nodegroups --cluster-name dusttrack-dev --region ap-south-1 --query 'nodegroups[0]' --output text) --region ap-south-1 --query 'nodegroup.{Name:nodegroupName,Status:status,Types:join(`,`,instanceTypes),Capacity:capacityType,Min:scalingConfig.minSize,Desired:scalingConfig.desiredSize,Max:scalingConfig.maxSize,AMI:amiType}' --output table
+----------------------------------------------------
+|                 DescribeNodegroup                |
++----------+---------------------------------------+
+|  AMI     |  AL2023_x86_64_STANDARD               |
+|  Capacity|  ON_DEMAND                            |
+|  Desired |  2                                    |
+|  Max     |  3                                    |
+|  Min     |  2                                    |
+|  Name    |  general-20261211174219072700000027   |
+|  Status  |  ACTIVE                               |
+|  Types   |  m7i-flex.large                       |
++----------+---------------------------------------+
+
+### EKS add-ons  (18:19:33Z)
+$ aws eks list-addons --cluster-name dusttrack-dev --region ap-south-1 --output text
+ADDONS	amazon-cloudwatch-observability
+ADDONS	aws-ebs-csi-driver
+ADDONS	aws-efs-csi-driver
+ADDONS	coredns
+ADDONS	eks-pod-identity-agent
+ADDONS	kube-proxy
+ADDONS	metrics-server
+ADDONS	vpc-cni
+
+### Nodes (spread over AZs)  (18:19:35Z)
+$ kubectl get nodes -L topology.kubernetes.io/zone,node.kubernetes.io/instance-type -o wide
+NAME                                         STATUS   ROLES    AGE   VERSION               INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                        KERNEL-VERSION                            CONTAINER-RUNTIME            ZONE          INSTANCE-TYPE
+ip-10-40-16-58.ap-south-1.compute.internal   Ready    <none>   36m   v1.36.7-eks-ea69a9e   10.40.16.58   <none>        Amazon Linux 2023.12.20261209   6.18.65-133.194.amzn2023.x86_64 (amd64)   containerd://2.3.7+unknown   ap-south-1b   m7i-flex.large
+ip-10-40-5-92.ap-south-1.compute.internal    Ready    <none>   36m   v1.36.7-eks-ea69a9e   10.40.5.92    <none>        Amazon Linux 2023.12.20261209   6.18.65-133.194.amzn2023.x86_64 (amd64)   containerd://2.3.7+unknown   ap-south-1a   m7i-flex.large
+
+### ECR images  (18:19:36Z)
+$ for r in frontend backend ai; do aws ecr describe-images --repository-name dusttrack-$r --region ap-south-1 --query 'imageDetails[].{Repo:repositoryName,Tags:join(`,`,imageTags),Pushed:imagePushedAt,Scan:imageScanStatus.status}' --output table; done
+-----------------------------------------------------------------------------------
+|                                 DescribeImages                                  |
++-----------------------------------+----------------------+-------+--------------+
+|              Pushed               |        Repo          | Scan  |    Tags      |
++-----------------------------------+----------------------+-------+--------------+
+|  2026-12-11T23:33:16.807000+05:30 |  dusttrack-frontend  |  None |  1.4.0,1.4.1 |
+|  2026-12-11T23:11:30.023000+05:30 |  dusttrack-frontend  |  None |  1.3.0,1.3.1 |
++-----------------------------------+----------------------+-------+--------------+
+------------------------------------------------
+|                DescribeImages                |
++--------+-------------------------------------+
+|  Pushed|  2026-12-11T23:12:24.917000+05:30   |
+|  Repo  |  dusttrack-backend                  |
+|  Scan  |  None                               |
+|  Tags  |  1.3.0,1.4.0                        |
++--------+-------------------------------------+
+-----------------------------------------------------------------------------
+|                              DescribeImages                               |
++-----------------------------------+---------------+-------+---------------+
+|              Pushed               |     Repo      | Scan  |     Tags      |
++-----------------------------------+---------------+-------+---------------+
+|  2026-12-11T23:13:19.090000+05:30 |  dusttrack-ai |  None |  1.3.0,1.4.0  |
++-----------------------------------+---------------+-------+---------------+
+
+### Workloads  (18:19:40Z)
+$ kubectl -n dusttrack get deploy,rs,pods -o wide
+NAME                         READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES                                                                   SELECTOR
+deployment.apps/ai-service   2/2     2            2           33m   ai-service   862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-ai:1.4.0         app.kubernetes.io/name=ai-service
+deployment.apps/backend      1/1     1            1           33m   backend      862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-backend:1.4.0    app.kubernetes.io/name=backend
+deployment.apps/frontend     2/2     2            2           33m   frontend     862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.4.0   app.kubernetes.io/name=frontend
+deployment.apps/ollama       1/1     1            1           33m   ollama       ollama/ollama:0.40.21                                                    app.kubernetes.io/name=ollama
+
+NAME                                    DESIRED   CURRENT   READY   AGE     CONTAINERS   IMAGES                                                                                  SELECTOR
+replicaset.apps/ai-service-6cd8cf8b59   0         0         0       33m     ai-service   862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-ai:1.3.0                        app.kubernetes.io/name=ai-service,pod-template-hash=6cd8cf8b59
+replicaset.apps/ai-service-77584ccbf8   2         2         2       16m     ai-service   862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-ai:1.4.0                        app.kubernetes.io/name=ai-service,pod-template-hash=77584ccbf8
+replicaset.apps/backend-545ccdf987      0         0         0       33m     backend      862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-backend:1.3.0                   app.kubernetes.io/name=backend,pod-template-hash=545ccdf987
+replicaset.apps/backend-89cb595f4       1         1         1       16m     backend      862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-backend:1.4.0                   app.kubernetes.io/name=backend,pod-template-hash=89cb595f4
+replicaset.apps/frontend-5695745dfb     0         0         0       33m     frontend     862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.3.0                  app.kubernetes.io/name=frontend,pod-template-hash=5695745dfb
+replicaset.apps/frontend-5d99ffd6df     2         2         2       16m     frontend     862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.4.0                  app.kubernetes.io/name=frontend,pod-template-hash=5d99ffd6df
+replicaset.apps/frontend-d89994f4       0         0         0       9m50s   frontend     862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:0.0.0-does-not-exist   app.kubernetes.io/name=frontend,pod-template-hash=d89994f4
+replicaset.apps/frontend-f56d4fc58      0         0         0       11m     frontend     862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.4.1                  app.kubernetes.io/name=frontend,pod-template-hash=f56d4fc58
+replicaset.apps/ollama-5fc877b4b8       1         1         1       33m     ollama       ollama/ollama:0.40.21                                                                   app.kubernetes.io/name=ollama,pod-template-hash=5fc877b4b8
+
+NAME                              READY   STATUS    RESTARTS        AGE     IP             NODE                                         NOMINATED NODE   READINESS GATES
+pod/ai-service-77584ccbf8-jdsqp   1/1     Running   1 (7m29s ago)   15m     10.40.2.221    ip-10-40-5-92.ap-south-1.compute.internal    <none>           <none>
+pod/ai-service-77584ccbf8-vzv5n   1/1     Running   0               16m     10.40.23.92    ip-10-40-16-58.ap-south-1.compute.internal   <none>           <none>
+pod/backend-89cb595f4-24v5s       1/1     Running   0               16m     10.40.22.129   ip-10-40-16-58.ap-south-1.compute.internal   <none>           <none>
+pod/frontend-5d99ffd6df-g7sll     1/1     Running   0               7m58s   10.40.7.187    ip-10-40-5-92.ap-south-1.compute.internal    <none>           1/1
+pod/frontend-5d99ffd6df-kgf45     1/1     Running   0               10m     10.40.21.138   ip-10-40-16-58.ap-south-1.compute.internal   <none>           1/1
+pod/ollama-5fc877b4b8-xtz89       1/1     Running   0               33m     10.40.2.31     ip-10-40-5-92.ap-south-1.compute.internal    <none>           <none>
+
+### Rollout status  (18:19:42Z)
+$ for d in frontend backend ai-service ollama; do kubectl -n dusttrack rollout status deployment/$d --timeout=10s; done
+deployment "frontend" successfully rolled out
+deployment "backend" successfully rolled out
+deployment "ai-service" successfully rolled out
+deployment "ollama" successfully rolled out
+
+### Services (all ClusterIP)  (18:19:47Z)
+$ kubectl -n dusttrack get svc -o wide
+NAME               TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)     AGE   SELECTOR
+ai-service         ClusterIP   172.20.114.21    <none>        8001/TCP    33m   app.kubernetes.io/name=ai-service
+backend            ClusterIP   172.20.217.137   <none>        8000/TCP    33m   app.kubernetes.io/name=backend
+frontend           ClusterIP   172.20.7.86      <none>        80/TCP      33m   app.kubernetes.io/name=frontend
+ollama-inference   ClusterIP   172.20.94.108    <none>        11434/TCP   33m   app.kubernetes.io/name=ollama
+
+### Ingress (the only public entry point)  (18:19:48Z)
+$ kubectl -n dusttrack get ingress -o wide
+NAME        CLASS   HOSTS   ADDRESS                                                    PORTS   AGE
+dusttrack   alb     *       dusttrack-dev-alb-760186584.ap-south-1.elb.amazonaws.com   80      33m
+
+### HPA  (18:19:49Z)
+$ kubectl -n dusttrack get hpa
+NAME         REFERENCE               TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+ai-service   Deployment/ai-service   cpu: 3%/60%   2         4         2          33m
+frontend     Deployment/frontend     cpu: 2%/60%   2         6         2          33m
+
+### Resource usage (metrics-server)  (18:19:50Z)
+$ kubectl top nodes; kubectl -n dusttrack top pods
+NAME                                         CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+ip-10-40-16-58.ap-south-1.compute.internal   126m         6%       1501Mi          21%         
+ip-10-40-5-92.ap-south-1.compute.internal    129m         6%       6260Mi          88%         
+NAME                          CPU(cores)   MEMORY(bytes)   
+ai-service-77584ccbf8-jdsqp   3m           66Mi            
+ai-service-77584ccbf8-vzv5n   3m           76Mi            
+backend-89cb595f4-24v5s       3m           90Mi            
+frontend-5d99ffd6df-g7sll     1m           4Mi             
+frontend-5d99ffd6df-kgf45     1m           3Mi             
+ollama-5fc877b4b8-xtz89       5m           4545Mi          
+
+### PodDisruptionBudgets  (18:19:53Z)
+$ kubectl -n dusttrack get pdb
+NAME         MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+ai-service   1               N/A               1                     33m
+frontend     1               N/A               1                     33m
+
+### NetworkPolicies  (18:19:54Z)
+$ kubectl -n dusttrack get networkpolicy
+NAME                                POD-SELECTOR                        AGE
+ai-egress-to-ollama                 app.kubernetes.io/name=ai-service   33m
+ai-from-backend                     app.kubernetes.io/name=ai-service   33m
+allow-dns-egress                    <none>                              33m
+backend-egress-https-cognito        app.kubernetes.io/name=backend      33m
+backend-egress-to-ai                app.kubernetes.io/name=backend      33m
+backend-from-frontend               app.kubernetes.io/name=backend      33m
+default-deny-egress                 <none>                              33m
+default-deny-ingress                <none>                              33m
+frontend-egress-to-backend          app.kubernetes.io/name=frontend     33m
+frontend-from-anywhere              app.kubernetes.io/name=frontend     33m
+load-generator-egress-to-frontend   app=load-generator                  33m
+ollama-egress-https-internet        app.kubernetes.io/name=ollama       33m
+ollama-from-ai-only                 app.kubernetes.io/name=ollama       33m
+
+### Storage  (18:19:56Z)
+$ kubectl -n dusttrack get pvc; kubectl get storageclass
+NAME                STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+dusttrack-db        Bound    pvc-3bcce904-641c-4157-9fe3-e8b9db40b0e7   5Gi        RWO            gp3            <unset>                 33m
+dusttrack-uploads   Bound    pvc-3775e655-3754-41bb-8dd1-0ac7845ec92b   20Gi       RWX            efs-sc         <unset>                 33m
+ollama-models       Bound    pvc-619ae793-71fd-4934-aba4-afc3b57d7685   20Gi       RWO            gp3            <unset>                 33m
+NAME     PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE
+efs-sc   efs.csi.aws.com         Delete          Immediate              true                   35m
+gp2      kubernetes.io/aws-ebs   Delete          WaitForFirstConsumer   false                  41m
+gp3      ebs.csi.aws.com         Delete          WaitForFirstConsumer   true                   35m
+
+### Secrets from AWS Secrets Manager  (18:19:58Z)
+$ kubectl -n dusttrack get externalsecret,secretstore
+NAME                                                   STORETYPE     STORE                 REFRESH INTERVAL   STATUS         READY   LAST SYNC
+externalsecret.external-secrets.io/dusttrack-secrets   SecretStore   aws-secrets-manager   1h                 SecretSynced   True    16m
+
+NAME                                                  AGE   STATUS   CAPABILITIES   READY
+secretstore.external-secrets.io/aws-secrets-manager   33m   Valid    ReadWrite      True
+
+### ResourceQuota and LimitRange  (18:19:59Z)
+$ kubectl -n dusttrack describe resourcequota; kubectl -n dusttrack get limitrange
+Name:                   dusttrack-quota
+Namespace:              dusttrack
+Resource                Used    Hard
+--------                ----    ----
+limits.cpu              5       16
+limits.memory           8960Mi  20Gi
+persistentvolumeclaims  3       5
+pods                    6       25
+requests.cpu            1050m   4
+requests.memory         5760Mi  12Gi
+requests.storage        45Gi    60Gi
+services.loadbalancers  0       0
+services.nodeports      0       0
+NAME                 CREATED AT
+container-defaults   2026-12-11T17:46:32Z
+
+### Pod Security Admission labels  (18:20:02Z)
+$ kubectl get ns dusttrack --show-labels
+NAME        STATUS   AGE   LABELS
+dusttrack   Active   35m   app.kubernetes.io/part-of=dusttrack,elbv2.k8s.aws/pod-readiness-gate-inject=enabled,kubernetes.io/metadata.name=dusttrack,pod-security.kubernetes.io/audit=restricted,pod-security.kubernetes.io/enforce=baseline,pod-security.kubernetes.io/warn=restricted
+
+### Rollout history  (18:20:03Z)
+$ for d in frontend backend ai-service; do kubectl -n dusttrack rollout history deployment/$d; done
+deployment.apps/frontend 
+REVISION  CHANGE-CAUSE
+1         live redeploy 1.3.0
+3         evidence: rolling update 1.4.0 -> 1.4.1
+5         evidence: failed deploy to 0.0.0-does-not-exist
+6         evidence: rollback after failed deploy
+
+deployment.apps/backend 
+REVISION  CHANGE-CAUSE
+1         live redeploy 1.3.0
+2         deploy 1.4.0 (frontend startup fix)
+
+deployment.apps/ai-service 
+REVISION  CHANGE-CAUSE
+1         live redeploy 1.3.0
+2         deploy 1.4.0 (frontend startup fix)
+
+
+### Recent events  (18:20:07Z)
+$ kubectl -n dusttrack get events --sort-by=.lastTimestamp | tail -25
+7m1s        Normal    Pulling                        pod/frontend-5d99ffd6df-gqbmq                         Pulling image "862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.4.0"
+7m1s        Normal    Created                        pod/frontend-5d99ffd6df-gqbmq                         Container created
+6m45s       Normal    Killing                        pod/load-generator-6c9d44dc7d-b4wxg                   Stopping container busybox
+6m45s       Normal    Killing                        pod/load-generator-6c9d44dc7d-vr7gn                   Stopping container busybox
+6m45s       Normal    Killing                        pod/load-generator-6c9d44dc7d-r6jdf                   Stopping container busybox
+6m32s       Normal    SuccessfulCreate               replicaset/frontend-5d99ffd6df                        Created pod: frontend-5d99ffd6df-95cks
+6m32s       Normal    SuccessfulRescale              horizontalpodautoscaler/frontend                      New size: 5; reason: cpu resource utilization (percentage of request) above target
+6m32s       Normal    Scheduled                      pod/frontend-5d99ffd6df-95cks                         Successfully assigned dusttrack/frontend-5d99ffd6df-95cks to ip-10-40-16-58.ap-south-1.compute.internal
+6m31s       Normal    Pulling                        pod/frontend-5d99ffd6df-95cks                         Pulling image "862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.4.0"
+6m31s       Normal    Created                        pod/frontend-5d99ffd6df-95cks                         Container created
+6m31s       Normal    Pulled                         pod/frontend-5d99ffd6df-95cks                         Successfully pulled image "862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.4.0" in 99ms (99ms including waiting). Image size: 33909057 bytes.
+6m31s       Warning   Unhealthy                      pod/frontend-5d99ffd6df-95cks                         Readiness probe failed: Get "http://10.40.30.97:8080/healthz": dial tcp 10.40.30.97:8080: connect: connection refused
+6m31s       Normal    Started                        pod/frontend-5d99ffd6df-95cks                         Container started
+4m17s       Normal    SuccessfulDelete               replicaset/frontend-5d99ffd6df                        Deleted pod: frontend-5d99ffd6df-95cks
+4m17s       Normal    Killing                        pod/frontend-5d99ffd6df-95cks                         Stopping container frontend
+4m17s       Normal    SuccessfulRescale              horizontalpodautoscaler/frontend                      New size: 4; reason: All metrics below target
+3m32s       Normal    Valid                          secretstore/aws-secrets-manager                       store validated
+3m17s       Normal    SuccessfulRescale              horizontalpodautoscaler/frontend                      New size: 3; reason: All metrics below target
+3m16s       Normal    SuccessfulDelete               replicaset/frontend-5d99ffd6df                        Deleted pod: frontend-5d99ffd6df-jggrv
+3m16s       Normal    Killing                        pod/frontend-5d99ffd6df-jggrv                         Stopping container frontend
+2m16s       Normal    SuccessfulDelete               replicaset/frontend-5d99ffd6df                        Deleted pod: frontend-5d99ffd6df-gqbmq
+2m16s       Normal    Killing                        pod/frontend-5d99ffd6df-gqbmq                         Stopping container frontend
+2m16s       Normal    ScalingReplicaSet              deployment/frontend                                   (combined from similar events): Scaled down replica set frontend-5d99ffd6df from 3 to 2
+2m16s       Normal    SuccessfullyReconciled         targetgroupbinding/k8s-dusttrac-frontend-48fbe665b4   Successfully reconciled
+2m16s       Normal    SuccessfulRescale              horizontalpodautoscaler/frontend                      New size: 2; reason: All metrics below target
+
+### CloudWatch alarms  (18:20:08Z)
+$ aws cloudwatch describe-alarms --alarm-name-prefix dusttrack-dev --region ap-south-1 --query 'MetricAlarms[].{Alarm:AlarmName,State:StateValue}' --output table
+-----------------------------------------------------
+|                  DescribeAlarms                   |
++------------------------------------------+--------+
+|                   Alarm                  | State  |
++------------------------------------------+--------+
+|  dusttrack-dev-ai-service-restarts       |  OK    |
+|  dusttrack-dev-analyse-image-errors      |  OK    |
+|  dusttrack-dev-api-4xx-errors            |  OK    |
+|  dusttrack-dev-api-5xx-errors            |  OK    |
+|  dusttrack-dev-api-errors                |  OK    |
+|  dusttrack-dev-backend-restarts          |  OK    |
+|  dusttrack-dev-failed-nodes              |  OK    |
+|  dusttrack-dev-fetch-weather-errors      |  OK    |
+|  dusttrack-dev-frontend-restarts         |  OK    |
+|  dusttrack-dev-mark-failed-errors        |  OK    |
+|  dusttrack-dev-node-cpu-high             |  OK    |
+|  dusttrack-dev-node-memory-high          |  OK    |
+|  dusttrack-dev-ollama-not-running        |  OK    |
+|  dusttrack-dev-ollama-restarts           |  OK    |
+|  dusttrack-dev-publish-work-list-errors  |  OK    |
+|  dusttrack-dev-score-segment-errors      |  OK    |
+|  dusttrack-dev-step-functions-failed     |  OK    |
+|  dusttrack-dev-update-cadence-errors     |  OK    |
+|  dusttrack-dev-validate-input-errors     |  OK    |
++------------------------------------------+--------+

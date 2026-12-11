@@ -1,0 +1,25 @@
+# DustTrack live E2E against https://dusttrack-dev-alb-760186584.ap-south-1.elb.amazonaws.com (2026-12-11T18:04:17Z)
+18:04:17Z [PASS] frontend reachable through ALB (/healthz) -> 200
+18:04:18Z [PASS] frontend serves the React app (/) -> 200
+18:04:18Z [PASS] Nginx proxies /api to the backend (/api/health) -> 200 {"status": "ok", "service": "dusttrack-backend", "version": "1.0.0", "checks": {"database": "ok", "ai_service": "ok"}}
+18:04:18Z [PASS] login inspector1 via Cognito -> 200, auth_mode=cognito, role=inspector
+18:04:18Z [PASS]   token is a Cognito RS256 ID token (alg=RS256, token_use=id, groups=['inspector'])
+18:04:19Z [PASS]   /api/auth/me accepts the token -> 200 role=inspector
+18:04:22Z [PASS] login supervisor1 via Cognito -> 200, auth_mode=cognito, role=supervisor
+18:04:22Z [PASS]   token is a Cognito RS256 ID token (alg=RS256, token_use=id, groups=['supervisor'])
+18:04:22Z [PASS]   /api/auth/me accepts the token -> 200 role=supervisor
+18:04:24Z [PASS] wrong password rejected -> 401 INVALID_CREDENTIALS
+18:04:24Z [PASS] request without token rejected -> 401
+18:04:45Z [PASS] tampered token rejected (signature check) -> 401
+18:04:46Z [PASS] supervisor cannot upload (role from Cognito group) -> 403
+18:04:47Z [PASS] inspector gets an upload slot -> 201
+18:04:47Z [PASS] photo uploaded and stored (EFS) -> 200 83880 bytes
+18:04:47Z [PASS] inspection created (queued for AI) -> 202 id=INS-D14AF55D13 status=PENDING
+18:04:47Z [PASS] stored photo readable back -> 200 83880 bytes
+18:08:02Z [PASS] AI assessment completed (Ollama on EKS) in 195s: status=COMPLETED severity=HIGH provider=ollama model=qwen2.5vl:3b-q4_K_M failure=None
+18:08:02Z [PASS] deterministic priority score 0-100 score=75 category=HIGH basis=ai_assessment
+18:08:02Z [PASS] supervisor sees the inspection -> 200
+18:08:03Z [PASS] inspector cannot review (supervisor only) -> 403
+18:08:03Z [PASS] supervisor reviews the result -> 200 status=COMPLETED effective_severity=HIGH
+
+ALL CHECKS PASSED

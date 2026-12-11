@@ -1,0 +1,16 @@
+# DustTrack UC07 evidence: self-healing
+# cluster dusttrack-dev, namespace dusttrack, Fri Dec 11 18:11:34 UTC 2026
+# command: scripts/eks/evidence.sh all
+
+### Self-healing: delete one frontend pod; the ReplicaSet controller creates a replacement  (18:11:34Z)
+NAME                        READY   STATUS    RESTARTS   AGE     IP             NODE                                         NOMINATED NODE   READINESS GATES
+frontend-5d99ffd6df-2jwjd   1/1     Running   0          2m9s    10.40.9.133    ip-10-40-5-92.ap-south-1.compute.internal    <none>           1/1
+frontend-5d99ffd6df-kgf45   1/1     Running   0          2m36s   10.40.21.138   ip-10-40-16-58.ap-south-1.compute.internal   <none>           1/1
+pod "frontend-5d99ffd6df-2jwjd" deleted
+deployment "frontend" successfully rolled out
+Requests to https://dusttrack-dev-alb-760186584.ap-south-1.elb.amazonaws.com/healthz during the change: 17
+  HTTP      17 200
+NAME                        READY   STATUS    RESTARTS   AGE    IP             NODE                                         NOMINATED NODE   READINESS GATES
+frontend-5d99ffd6df-g7sll   1/1     Running   0          24s    10.40.7.187    ip-10-40-5-92.ap-south-1.compute.internal    <none>           1/1
+frontend-5d99ffd6df-kgf45   1/1     Running   0          3m8s   10.40.21.138   ip-10-40-16-58.ap-south-1.compute.internal   <none>           1/1
+Deleted frontend-5d99ffd6df-2jwjd; the replacement pod has a new name (reconciliation, not a restart).

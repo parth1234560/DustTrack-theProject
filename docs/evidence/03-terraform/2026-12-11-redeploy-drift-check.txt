@@ -1,0 +1,4 @@
+# Drift check after the live redeployment and the two small fixes, 2026-12-11T18:25:24Z
+$ terraform plan -detailed-exitcode   -> exit 0
+No changes. Your infrastructure matches the configuration.
+$ terraform state list | wc -l   -> 208 (152 managed resources + data sources)
