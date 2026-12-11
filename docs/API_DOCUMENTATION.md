@@ -59,6 +59,8 @@ Validation errors (422) add `details: [{field, message}]`.
 
 `401 INVALID_CREDENTIALS` is returned for both an unknown user and a wrong password.
 
+With `AUTH_MODE=cognito` (EKS) the same request is checked by Amazon Cognito: `access_token` is the Cognito **ID token** (RS256), `user.id` is the Cognito `sub`, the role comes from the user's Cognito group and `auth_mode` is `"cognito"`. Extra errors: `401 PASSWORD_CHANGE_REQUIRED` (user still has a temporary password), `403 FORBIDDEN` (user in no DustTrack group), `503 AUTH_UNAVAILABLE` (Cognito unreachable).
+
 ### GET /segments
 
 ```json

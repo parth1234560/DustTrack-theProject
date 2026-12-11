@@ -27,6 +27,7 @@ The platform team wants to evaluate Kubernetes on AWS with **self-healing, scali
 | IAM | IRSA role per controller, GitHub OIDC role for CI/CD, EKS access entries, namespace-scoped RBAC |
 | Elastic Load Balancing | Internet-facing ALB from the Ingress (AWS Load Balancer Controller), HTTPS, HTTP→HTTPS redirect, AWS WAF attached |
 | CloudWatch Container Insights | `amazon-cloudwatch-observability` add-on, dashboard, alarms → SNS e-mail |
+| Amazon Cognito (additional) | User pool for sign-in: groups `inspector` / `supervisor` as roles, no self sign-up, strong password policy, optional TOTP MFA; the backend verifies Cognito ID tokens (RS256, JWKS) on every request |
 
 ## 2. Architecture
 
@@ -177,17 +178,18 @@ Verify with the [AWS Pricing Calculator](https://calculator.aws/) before the dem
 | --- | --- |
 | No hard-coded keys | CI uses GitHub OIDC → IAM role (`modules/cicd`), trusted only for this repository's deployment branches; Trivy secret scan fails the pipeline on any committed secret |
 | Least privilege | CI role: ECR push to 3 repos + `eks:DescribeCluster`; inside Kubernetes the `edit` role in namespace `dusttrack` only. Each controller has its own IRSA role (EBS, EFS, LB controller, External Secrets limited to one secret, CloudWatch) |
+| Identity | Amazon Cognito user pool (Terraform): no self sign-up, admin-only recovery, 14-char password policy, optional TOTP MFA, user-existence errors hidden; backend verifies signature, issuer, audience, `token_use` and expiry of every ID token; roles from Cognito groups |
 | Secrets | AWS Secrets Manager, KMS-encrypted, synced by External Secrets; never in Git |
 | Encryption at rest | KMS: EKS secrets (own key), Secrets Manager, EFS, Container Insights logs; EBS gp3 encrypted; ECR AES-256; S3 state encrypted |
 | Encryption in transit | HTTPS at the ALB (TLS 1.2/1.3 policy), HTTP redirected |
 | Edge protection | AWS WAF on the ALB: Amazon IP reputation list, known bad inputs, core rule set (photo-upload path exempted from its 8 KB body rule only), rate limit per IP; WAF logs KMS-encrypted with `Authorization`/`Cookie` redacted |
-| Network | Nodes in private subnets; NetworkPolicies deny **ingress and egress** by default, each service may call only its next hop, only Ollama may reach the internet (HTTPS, private ranges and instance metadata excluded); only the frontend is exposed; VPC flow logs; Kubernetes API authenticated by IAM, optionally CIDR-restricted (see trade-off below) |
+| Network | Nodes in private subnets; NetworkPolicies deny **ingress and egress** by default, each service may call only its next hop, only Ollama (model download) and the backend (Cognito) may reach the internet (HTTPS, private ranges and instance metadata excluded); only the frontend is exposed; VPC flow logs; Kubernetes API authenticated by IAM, optionally CIDR-restricted (see trade-off below) |
 | Workloads | Pod Security Admission (`baseline` enforced, `restricted` warned); non-root app containers, dropped capabilities, read-only root FS (backend, AI) |
 | Supply chain | GitHub Actions pinned to commit SHAs, checkout without persisted token, least `permissions:` per job, Dependabot for actions, images, pip, npm and Terraform; OIDC trust limited to the deployment branches and the `eks-dev` environment (add a required reviewer to gate deploys) |
 | Scanning | Trivy (secrets, dependencies, images: CRITICAL blocks the push), Checkov on Terraform and on the rendered Kubernetes manifests, ECR scan on push |
 
 **Accepted findings (documented, not ignored):**
-* *Terraform:* module sources pinned by exact version, not commit hash; ECR uses AES-256 instead of KMS (switching would recreate the repositories); 7-day log retention (cost); no automatic rotation of the JWT signing key (it would sign everyone out).
+* *Terraform:* module sources pinned by exact version, not commit hash; ECR uses AES-256 instead of KMS (switching would recreate the repositories); 7-day log retention (cost); no automatic rotation of the internal API token; Cognito advanced security (threat protection) not enabled (needs the paid Plus plan); demo passwords are in the Terraform state (encrypted S3 bucket).
 * *EKS API endpoint:* public but IAM-authenticated, because GitHub-hosted runners have too many IP ranges to allow-list (40-CIDR limit). Stricter option: your IP only and deploy with `scripts/eks/deploy.sh`, or a self-hosted runner inside the VPC with a private-only endpoint.
 * *IMDS hop limit 2* (required by the CloudWatch agent); app pods are blocked from the metadata service by NetworkPolicy.
 * *Kubernetes:* the official Ollama image runs as root with a writable filesystem; the Nginx frontend renders its config at start (writable FS, UID 101); app secrets are read from environment variables; images are referenced by immutable tag rather than digest.

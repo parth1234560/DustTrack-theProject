@@ -117,6 +117,7 @@ All settings are optional. Copy `.env.example` to `.env` to override them. The m
 | `OLLAMA_MODEL` | `qwen2.5vl:3b-q4_K_M` | Qwen2.5-VL-3B-Instruct, Q4_K_M |
 | `OLLAMA_TIMEOUT_SECONDS` / `OLLAMA_TOTAL_DEADLINE_SECONDS` | `240` / `280` | Per-request read timeout and overall deadline for CPU inference |
 | `OLLAMA_MEMORY` / `OLLAMA_CPUS` | `6g` / `6` | Resource limits for the Ollama container |
+| `AUTH_MODE` | `local` | `local` (Compose) or `cognito` (EKS; needs `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`) |
 | `AUTH_SECRET` | random per start | Token signing key for the local auth adapter |
 | `DEMO_INSPECTOR_PASSWORD` / `DEMO_SUPERVISOR_PASSWORD` | `inspector-demo` / `supervisor-demo` | Local demo accounts |
 | `INTERNAL_API_TOKEN` | empty | Optional shared secret, backend → AI service |

@@ -111,3 +111,11 @@ Terraform, EKS, ECR, Kubernetes manifests, HPA, Ingress, CI/CD deployment, Secre
 * **No AWS keys in CI:** GitHub OIDC role limited to this repository's deployment branches, ECR push and `eks:DescribeCluster`; inside the cluster it is bound to the `edit` role of the `dusttrack` namespace only.
 * **HPA scope:** frontend and ai-service only; the backend (SQLite) and Ollama (RWO model volume) are deliberately single-replica, see UC07_SUBMISSION.md §2.
 
+### D19. Amazon Cognito for sign-in on EKS
+
+* **Decision:** On EKS the backend uses an Amazon Cognito user pool (`AUTH_MODE=cognito`); Docker Compose keeps the local adapter of D10.
+* **Flow:** backend-mediated. The existing login form posts to the backend, which calls `InitiateAuth` (`USER_PASSWORD_AUTH`, public app client, no AWS credentials needed) and returns Cognito's ID token; every request verifies that token against the pool's JWKS (RS256, issuer, audience, `token_use=id`, expiry). Roles are Cognito groups.
+* **Alternatives:** Cognito Hosted UI / managed login (redirect flow; needs callback URLs and more frontend work, and the self-signed ALB hostname is awkward as a callback); ALB `authenticate-cognito` action (no role claims reach the app); calling Cognito from the browser (needs CSP changes and a JS SDK).
+* **Why:** smallest change with real managed identity: the frontend and the API contract stay the same, the browser's CSP stays `connect-src 'self'`, and the `authenticate` / `resolve_token` interface of D10 made it a new adapter only. Trade-off: the password passes through the backend (as before); SRP or the Hosted UI would avoid that.
+* **Data:** inspections reference users by id, so the backend keeps a password-less `users` row per Cognito `sub`. A local user of the same name from before the switch is renamed, not deleted, so its inspections stay attached.
+

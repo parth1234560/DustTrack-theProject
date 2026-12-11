@@ -116,7 +116,7 @@ Worked examples (age 0, unit-tested): HIGH + ARTERIAL = **85 HIGH** · MEDIUM + 
 
 | Concern | Control |
 | --- | --- |
-| Authentication | Local dev adapter: PBKDF2 hashes, HS256 tokens (8 h), issuer and expiry required. **Not production identity.** Cognito JWT adapter planned |
+| Authentication | EKS: **Amazon Cognito** user pool; the backend signs users in with `InitiateAuth` and verifies Cognito ID tokens (RS256 via JWKS: signature, issuer, audience, `token_use`, expiry); role = Cognito group. Docker Compose: local dev adapter (PBKDF2 hashes, HS256 tokens, 8 h), not production identity |
 | Authorisation | Role dependencies on every route. Inspectors see only their own inspections (others return 404 to avoid ID enumeration). Supervisor-only: dashboard, review. Inspector-only: upload, submit |
 | Upload safety | Server-generated keys, never client file names. Magic-byte sniffing, declared-type match, full Pillow decode, pixel-count bomb guard, size limit enforced while streaming, single-use expiring slots, owner check |
 | Internal API | AI service not routed by Nginx and not on the frontend's network. Optional `INTERNAL_API_TOKEN` (constant-time compare). Image references sandboxed against path traversal |
@@ -133,7 +133,7 @@ Worked examples (age 0, unit-tested): HIGH + ARTERIAL = **85 HIGH** · MEDIUM + 
 | `SqliteXRepository` | DynamoDB repositories | New adapter class plus wiring in `container.py` |
 | `LocalImageStorage` + `PUT /api/uploads/{id}` | S3 + presigned `PUT` URL | New `ImageStorage` adapter; `upload_url` becomes absolute (frontend already supports this) |
 | AI `LocalImageSource` | S3 image source (AI reads the object by key) | New source class; same `image_reference` contract |
-| Local auth adapter | Cognito JWT verification (JWKS) | New auth service implementing `authenticate` / `resolve_token` |
+| Local auth adapter | Cognito JWT verification (JWKS) | **Done**: `services/cognito_auth.py`, selected with `AUTH_MODE=cognito` (used on EKS) |
 | Compose networks | Kubernetes Services + NetworkPolicy; AI service and Ollama ClusterIP only | **Prepared** in `k8s/` (not deployed) |
 | Nginx `/api` proxy | Keep the Nginx proxy behind an HTTPS ALB Ingress for the frontend | **Prepared**: `k8s/ingress.yaml` |
 | Env vars | ConfigMap `dusttrack-config` + Secret `dusttrack-secrets` synced from Secrets Manager (External Secrets) | **Prepared** |
