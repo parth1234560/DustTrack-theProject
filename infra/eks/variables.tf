@@ -59,9 +59,9 @@ variable "cluster_endpoint_public_access_cidrs" {
 }
 
 variable "node_instance_types" {
-  description = "Instance types of the managed node group. Ollama needs ~6 GiB RAM, so >= 16 GiB nodes."
+  description = "Instance types of the managed node group. Ollama requests 5 GiB RAM, so >= 8 GiB nodes. m7i-flex.large is Free Tier eligible."
   type        = list(string)
-  default     = ["m6i.xlarge"]
+  default     = ["m7i-flex.large"]
 }
 
 variable "node_min_size" {

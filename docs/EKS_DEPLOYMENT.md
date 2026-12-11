@@ -27,7 +27,7 @@
 
 ### Node sizing
 
-Default: managed node group of **2 × m6i.xlarge** (4 vCPU, 16 GiB) in two AZs. Requests: Ollama 2 vCPU / 6 GiB, app pods about 0.65 vCPU / 0.8 GiB, add-ons about 0.5 vCPU / 1 GiB, so one node holds Ollama and the other the rest, with room for HPA scale-out and a node replacement. More vCPUs shorten CPU inference roughly linearly; a GPU node (`g4dn.xlarge` + NVIDIA device plugin) would cut it to seconds (not configured).
+Default: managed node group of **2 × m7i-flex.large** (2 vCPU, 8 GiB; Free Tier eligible, because the AWS account only allows Free Tier instance types — the first apply with m6i.xlarge failed with `InvalidParameterCombination`) in two AZs, scaling to 3. Requests: Ollama 0.7 vCPU / 5 GiB (limit 2 vCPU / 7 GiB), app pods about 0.65 vCPU / 0.8 GiB, add-ons about 0.4 vCPU per node, so one node holds Ollama and the other the rest. With 2 vCPUs, CPU inference is slower than on a laptop (expect about a minute per photo; the AI service timeout is 240 s). More vCPUs shorten CPU inference roughly linearly; a GPU node (`g4dn.xlarge` + NVIDIA device plugin) would cut it to seconds (not configured).
 
 ## 3. Create the platform (Terraform)
 

@@ -25,6 +25,13 @@ spec:
       app.kubernetes.io/name: ollama
   template:
     metadata:
+      # Opt out of CloudWatch Application Signals auto-instrumentation: its injected
+      # OpenTelemetry agent shadows the opentelemetry version FastAPI needs (ImportError).
+      annotations:
+        instrumentation.opentelemetry.io/inject-python: "false"
+        instrumentation.opentelemetry.io/inject-java: "false"
+        instrumentation.opentelemetry.io/inject-nodejs: "false"
+        instrumentation.opentelemetry.io/inject-dotnet: "false"
       labels:
         app.kubernetes.io/name: ollama
         app.kubernetes.io/component: inference
@@ -76,10 +83,11 @@ spec:
           volumeMounts:
             - { name: models, mountPath: /root/.ollama }
           # CPU inference of a 3.8B vision model (Q4_K_M weights ~3.2 GB, plus
-          # vision encoder activations and an 8k KV cache). See EKS_DEPLOYMENT.md.
+          # vision encoder activations and an 8k KV cache). Sized to fit one
+          # m7i-flex.large node (2 vCPU / 8 GiB). See EKS_DEPLOYMENT.md.
           resources:
-            requests: { cpu: "2", memory: 6Gi }
-            limits: { cpu: "4", memory: 8Gi }
+            requests: { cpu: 700m, memory: 5Gi }   # low request, bursts to the limit when idle CPU is free
+            limits: { cpu: "2", memory: 7Gi }
           startupProbe:
             httpGet: { path: /api/version, port: http }
             periodSeconds: 5

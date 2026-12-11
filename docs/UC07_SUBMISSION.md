@@ -22,7 +22,7 @@ The platform team wants to evaluate Kubernetes on AWS with **self-healing, scali
 | --- | --- |
 | EKS | Kubernetes 1.36 control plane, private + restricted public endpoint, KMS-encrypted secrets, control-plane logs |
 | ECR | 3 private repositories, immutable tags, scan on push, lifecycle policy |
-| EC2 (node group) | Managed node group, 2× m6i.xlarge in private subnets, encrypted gp3 root volumes, IMDSv2 |
+| EC2 (node group) | Managed node group, 2× m7i-flex.large (Free Tier eligible) in private subnets, encrypted gp3 root volumes, IMDSv2 |
 | VPC | 2 AZs, public + private subnets, NAT gateway, flow logs, locked-down default SG |
 | IAM | IRSA role per controller, GitHub OIDC role for CI/CD, EKS access entries, namespace-scoped RBAC |
 | Elastic Load Balancing | Internet-facing ALB from the Ingress (AWS Load Balancer Controller), HTTPS, HTTP→HTTPS redirect, AWS WAF attached |
@@ -159,15 +159,15 @@ Verify with the [AWS Pricing Calculator](https://calculator.aws/) before the dem
 | Item | Quantity | Approx. USD / hour |
 | --- | --- | --- |
 | EKS control plane | 1 cluster | 0.10 |
-| EC2 m6i.xlarge (node group) | 2 | ~0.40 |
+| EC2 m7i-flex.large (node group; Free Tier eligible, may be covered by credits) | 2 | ~0.17 |
 | NAT gateway | 1 (+ data processed) | ~0.06 |
 | Application Load Balancer | 1 (+ LCUs) | ~0.03 |
 | EBS gp3 | 2×50 GB nodes + 25 GB PVCs | ~0.02 |
 | AWS WAF (web ACL + 3 managed rule groups, prorated) | 1 | ~0.012 |
 | EFS, KMS, Secrets Manager, CloudWatch logs/metrics, ECR storage | small | ~0.03 |
-| **Total while running** | | **≈ 0.66 / hour** |
+| **Total while running** | | **≈ 0.43 / hour** |
 
-* One demo day (about 8 hours): **about USD 5–6**. Left running for a month: **about USD 470**, so destroy after use.
+* One demo day (about 8 hours): **about USD 3–4**. Left running for a month: **about USD 310**, so destroy after use.
 * Biggest one-off data cost: the first model download (3.2 GB) through the NAT gateway, about USD 0.20.
 * Hygiene: every resource carries `Project`, `Environment`, `Owner`, `UseCase=UC07`, `ManagedBy` tags (Terraform `default_tags`; the ALB gets tags from the Ingress annotation). `down.sh` removes everything, including the ECR repositories, and records a check of what is left.
 

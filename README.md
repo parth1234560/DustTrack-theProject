@@ -178,7 +178,7 @@ backend/, frontend/, infra/terraform/   Legacy serverless MVP (kept for referenc
 
 | UC07 requirement | Implementation | Status |
 | --- | --- | --- |
-| EKS cluster + managed node group | Terraform `infra/eks` (EKS 1.36, 2 × m6i.xlarge, 2 AZs) | Written, validated; not applied |
+| EKS cluster + managed node group | Terraform `infra/eks` (EKS 1.36, 2 × m7i-flex.large, 2 AZs) | Applied to ap-south-1 |
 | Images in ECR | `dusttrack-{frontend,backend,ai}:1.0.0`; pipeline pushes `sha-<commit>` | **Pushed** |
 | Deployment / Service / Ingress | `k8s/`; HTTPS ALB Ingress for the frontend only | Validated offline |
 | HPA and probes | HPA for frontend and ai-service; probes on every container | Validated offline |
