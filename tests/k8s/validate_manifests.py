@@ -115,12 +115,17 @@ def main(rendered_path, compose_path) -> int:
         for name, p in policies.items() if "Egress" in p["spec"]["policyTypes"] and name not in ("default-deny-egress", "allow-dns-egress")
     }
     internet = [n for n, targets in egress_targets.items() if any(ip for _, ip in targets)]
-    check("NetworkPolicy: only Ollama may reach the internet", internet == ["ollama-egress-https-internet"], str(internet))
-    ollama_block = policies.get("ollama-egress-https-internet", {}).get("spec", {}).get("egress", [{}])[0]
-    check("NetworkPolicy: Ollama egress is HTTPS only and excludes private ranges + instance metadata",
-          [p["port"] for p in ollama_block.get("ports", [])] == [443]
-          and "169.254.0.0/16" in ollama_block.get("to", [{}])[0].get("ipBlock", {}).get("except", [])
-          and "10.0.0.0/8" in ollama_block["to"][0]["ipBlock"]["except"])
+    internet = sorted(n for n, targets in egress_targets.items() if any(ip for _, ip in targets))
+    allowed_internet = ["backend-egress-https-cognito", "ollama-egress-https-internet"]
+    check("NetworkPolicy: only Ollama (model pull) and backend (Cognito) may reach the internet",
+          internet == allowed_internet, str(internet))
+    for name in allowed_internet:
+        block = policies.get(name, {}).get("spec", {}).get("egress", [{}])[0]
+        excluded = block.get("to", [{}])[0].get("ipBlock", {}).get("except", [])
+        check(f"NetworkPolicy: {name} is HTTPS only and excludes private ranges + instance metadata",
+              [p["port"] for p in block.get("ports", [])] == [443]
+              and "169.254.0.0/16" in excluded and "10.0.0.0/8" in excluded)
+    check("Backend uses Amazon Cognito on EKS", app_config.get("AUTH_MODE") == "cognito")
     check("AI uses http://ollama-inference:11434", app_config.get("OLLAMA_BASE_URL") == "http://ollama-inference:11434")
     check("AI_PROVIDER is ollama", app_config.get("AI_PROVIDER") == "ollama")
 

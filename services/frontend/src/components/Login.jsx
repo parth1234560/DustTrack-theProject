@@ -51,8 +51,8 @@ export default function Login({ onLogin }) {
           {busy ? "Signing in…" : "Sign in"}
         </button>
         <p className="muted small dev-note">
-          Local development sign-in. Demo accounts <code>inspector1</code> and <code>supervisor1</code> are configured
-          through environment variables (see LOCAL_SETUP.md). This is not a production identity provider.
+          Demo accounts <code>inspector1</code> and <code>supervisor1</code>. On AWS they are Amazon Cognito users
+          (passwords in AWS Secrets Manager); locally they come from environment variables (see LOCAL_SETUP.md).
         </p>
       </form>
     </div>

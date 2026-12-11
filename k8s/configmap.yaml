@@ -1,5 +1,5 @@
 # Non-sensitive configuration shared by the DustTrack Deployments.
-# Secrets (AUTH_SECRET, INTERNAL_API_TOKEN, demo passwords) live in the
+# Secrets (AUTH_SECRET, INTERNAL_API_TOKEN, Cognito ids, demo passwords) live in the
 # "dusttrack-secrets" Secret, synced from AWS Secrets Manager (external-secrets.yaml).
 apiVersion: v1
 kind: ConfigMap
@@ -23,7 +23,7 @@ data:
   UPLOAD_DIR: "/data/uploads"
   AI_SERVICE_URL: "http://ai-service:8001"
   AI_SERVICE_TIMEOUT_SECONDS: "300"   # > OLLAMA_TOTAL_DEADLINE_SECONDS
-  AUTH_MODE: "local"                  # development adapter; replace with Cognito before production
+  AUTH_MODE: "cognito"                # Amazon Cognito user pool (infra/eks/modules/cognito); ids come from the Secret
   SEED_DEMO_DATA: "true"
   CORS_ORIGINS: ""
 

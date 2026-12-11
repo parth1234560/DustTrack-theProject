@@ -46,10 +46,11 @@ spec:
               valueFrom: { secretKeyRef: { name: dusttrack-secrets, key: AUTH_SECRET } }
             - name: INTERNAL_API_TOKEN
               valueFrom: { secretKeyRef: { name: dusttrack-secrets, key: INTERNAL_API_TOKEN } }
-            - name: DEMO_INSPECTOR_PASSWORD
-              valueFrom: { secretKeyRef: { name: dusttrack-secrets, key: DEMO_INSPECTOR_PASSWORD } }
-            - name: DEMO_SUPERVISOR_PASSWORD
-              valueFrom: { secretKeyRef: { name: dusttrack-secrets, key: DEMO_SUPERVISOR_PASSWORD } }
+            # Users and passwords live in Cognito; the backend only needs the pool ids.
+            - name: COGNITO_USER_POOL_ID
+              valueFrom: { secretKeyRef: { name: dusttrack-secrets, key: COGNITO_USER_POOL_ID } }
+            - name: COGNITO_CLIENT_ID
+              valueFrom: { secretKeyRef: { name: dusttrack-secrets, key: COGNITO_CLIENT_ID } }
           volumeMounts:
             - { name: db, mountPath: /data/db }
             - { name: uploads, mountPath: /data/uploads }
