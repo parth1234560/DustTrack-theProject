@@ -12,6 +12,9 @@ resource "kubernetes_namespace_v1" "app" {
       "pod-security.kubernetes.io/enforce" = "baseline"
       "pod-security.kubernetes.io/warn"    = "restricted"
       "pod-security.kubernetes.io/audit"   = "restricted"
+      # AWS Load Balancer Controller adds a readiness gate to pods behind the ALB:
+      # a rolling update waits until the new pod is healthy in the target group.
+      "elbv2.k8s.aws/pod-readiness-gate-inject" = "enabled"
     }
   }
 }

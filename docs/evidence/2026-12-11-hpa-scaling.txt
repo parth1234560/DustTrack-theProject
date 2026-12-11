@@ -1,0 +1,53 @@
+# DustTrack UC07 evidence: hpa-scaling
+# cluster dusttrack-dev, namespace dusttrack, Fri Dec 11 04:13:46 UTC 2026
+
+### HPA before load  (04:13:46Z)
+NAME         REFERENCE               TARGETS              MINPODS   MAXPODS   REPLICAS   AGE
+ai-service   Deployment/ai-service   cpu: 3%/60%          2         4         2          7h13m
+frontend     Deployment/frontend     cpu: <unknown>/60%   2         6         2          7h13m
+
+### Start 3 load generators against the frontend  (04:13:47Z)
+Warning: would violate PodSecurity "restricted:latest": allowPrivilegeEscalation != false (container "busybox" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container "busybox" must set securityContext.capabilities.drop=["ALL"]), runAsNonRoot != true (pod or container "busybox" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container "busybox" must set securityContext.seccompProfile.type to "RuntimeDefault" or "Localhost")
+deployment.apps/load-generator created
+04:14:03Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     2     7h14m
+04:14:20Z  frontend   Deployment/frontend   cpu: 74%/60%   2     6     2     7h14m
+04:14:37Z  frontend   Deployment/frontend   cpu: 136%/60%   2     6     3     7h14m
+NAME                        READY   STATUS    RESTARTS   AGE   IP             NODE                                         NOMINATED NODE   READINESS GATES
+frontend-7cfd8459cb-m4fkn   1/1     Running   0          79s   10.40.16.11    ip-10-40-23-50.ap-south-1.compute.internal   <none>           <none>
+frontend-7cfd8459cb-pc5cs   1/1     Running   0          92s   10.40.7.244    ip-10-40-2-181.ap-south-1.compute.internal   <none>           <none>
+frontend-7cfd8459cb-sgvx6   1/1     Running   0          20s   10.40.28.159   ip-10-40-23-50.ap-south-1.compute.internal   <none>           <none>
+frontend-7cfd8459cb-wjcm9   1/1     Running   0          5s    10.40.9.30     ip-10-40-2-181.ap-south-1.compute.internal   <none>           <none>
+
+### Stop the load; HPA scales back in after its stabilisation window (default 5 min)  (04:14:41Z)
+deployment.apps "load-generator" deleted
+04:14:58Z  frontend   Deployment/frontend   cpu: 94%/60%   2     6     4     7h14m
+04:15:15Z  frontend   Deployment/frontend   cpu: 76%/60%   2     6     4     7h15m
+04:15:32Z  frontend   Deployment/frontend   cpu: 73%/60%   2     6     4     7h15m
+04:15:50Z  frontend   Deployment/frontend   cpu: 29%/60%   2     6     5     7h15m
+04:16:07Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     5     7h16m
+04:16:24Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     5     7h16m
+04:16:41Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     5     7h16m
+04:16:59Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     5     7h17m
+04:17:17Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     5     7h17m
+04:17:34Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     5     7h17m
+04:17:52Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     4     7h17m
+04:18:09Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     4     7h18m
+04:18:26Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     4     7h18m
+04:18:43Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     3     7h18m
+04:19:01Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     3     7h19m
+04:19:18Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     3     7h19m
+04:19:36Z  frontend   Deployment/frontend   cpu: 2%/60%   2     6     2     7h19m
+Events:
+  Type     Reason                        Age                    From                       Message
+  ----     ------                        ----                   ----                       -------
+  Warning  FailedGetResourceMetric       47m (x1260 over 6h2m)  horizontal-pod-autoscaler  failed to get cpu utilization: unable to get metrics for resource cpu: unable to fetch metrics from resource metrics API: the server is currently unable to handle the request (get pods.metrics.k8s.io)
+  Warning  FailedComputeMetricsReplicas  8m19s (x2 over 9m34s)  horizontal-pod-autoscaler  invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API
+  Warning  FailedGetResourceMetric       8m4s (x2 over 40m)     horizontal-pod-autoscaler  failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+  Warning  FailedComputeMetricsReplicas  8m4s (x2 over 40m)     horizontal-pod-autoscaler  invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+  Warning  FailedGetResourceMetric       6m33s (x3 over 9m34s)  horizontal-pod-autoscaler  failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API
+  Normal   SuccessfulRescale             5m18s                  horizontal-pod-autoscaler  New size: 3; reason: cpu resource utilization (percentage of request) above target
+  Normal   SuccessfulRescale             5m3s                   horizontal-pod-autoscaler  New size: 4; reason: cpu resource utilization (percentage of request) above target
+  Normal   SuccessfulRescale             4m18s                  horizontal-pod-autoscaler  New size: 5; reason: cpu resource utilization (percentage of request) above target
+  Normal   SuccessfulRescale             2m18s                  horizontal-pod-autoscaler  New size: 4; reason: All metrics below target
+  Normal   SuccessfulRescale             78s                    horizontal-pod-autoscaler  New size: 3; reason: All metrics below target
+  Normal   SuccessfulRescale             18s                    horizontal-pod-autoscaler  New size: 2; reason: All metrics below target

@@ -130,12 +130,18 @@ def main(rendered_path, compose_path) -> int:
             for name, p in by_kind.get("PodDisruptionBudget", {}).items()}
     check("PodDisruptionBudgets keep frontend and ai-service available during drains",
           sorted(pdbs.values()) == ["ai-service", "frontend"], str(pdbs))
+    fe_container = deployments["frontend"]["spec"]["template"]["spec"]["containers"][0]
+    check("Frontend drains before stopping (preStop delay behind the ALB)",
+          fe_container.get("lifecycle", {}).get("preStop", {}).get("sleep", {}).get("seconds", 0) >= 10)
+    check("ALB deregistration delay is set for fast, clean rollouts",
+          "deregistration_delay.timeout_seconds" in annotations.get("alb.ingress.kubernetes.io/target-group-attributes", ""))
     check("Namespace has a ResourceQuota and LimitRange defaults",
           bool(by_kind.get("ResourceQuota")) and bool(by_kind.get("LimitRange")))
     for name in ("frontend", "ai-service"):
         spread = deployments[name]["spec"]["template"]["spec"].get("topologySpreadConstraints", [])
-        check(f"{name} replicas spread across zones and nodes",
-              {c["topologyKey"] for c in spread} == {"topology.kubernetes.io/zone", "kubernetes.io/hostname"})
+        check(f"{name} replicas spread across zones and nodes (per revision)",
+              {c["topologyKey"] for c in spread} == {"topology.kubernetes.io/zone", "kubernetes.io/hostname"}
+              and all("pod-template-hash" in c.get("matchLabelKeys", []) for c in spread))
     check("AI uses http://ollama-inference:11434", app_config.get("OLLAMA_BASE_URL") == "http://ollama-inference:11434")
     check("AI_PROVIDER is ollama", app_config.get("AI_PROVIDER") == "ollama")
 

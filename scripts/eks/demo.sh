@@ -20,14 +20,16 @@ case "$cmd" in
     kubectl -n "$NS" get deploy,rs,pods,hpa,svc,ingress,pvc -o wide ;;
   rollout)
     d="${1:?deployment}"; tag="${2:?image tag that exists in ECR}"; load_outputs
-    kubectl -n "$NS" annotate "deployment/$d" --overwrite "kubernetes.io/change-cause=demo: $d -> $tag"
     kubectl -n "$NS" set image "deployment/$d" "$d=$REGISTRY/$(image_of "$d"):$tag"
+    # change-cause is copied to the newest ReplicaSet, so set it after the change.
+    kubectl -n "$NS" annotate "deployment/$d" --overwrite "kubernetes.io/change-cause=demo: $d -> $tag"
     kubectl -n "$NS" rollout status "deployment/$d" --timeout=10m
     kubectl -n "$NS" rollout history "deployment/$d" ;;
   rollback)
     d="${1:?deployment}"
     if [ -n "${2:-}" ]; then kubectl -n "$NS" rollout undo "deployment/$d" --to-revision="$2"
     else kubectl -n "$NS" rollout undo "deployment/$d"; fi
+    kubectl -n "$NS" annotate "deployment/$d" --overwrite "kubernetes.io/change-cause=demo: rollback (kubectl rollout undo${2:+ --to-revision=$2})"
     kubectl -n "$NS" rollout status "deployment/$d" --timeout=10m
     kubectl -n "$NS" rollout history "deployment/$d"
     kubectl -n "$NS" get "deployment/$d" -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}' ;;

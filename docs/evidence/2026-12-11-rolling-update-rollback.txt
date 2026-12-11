@@ -1,0 +1,56 @@
+# DustTrack UC07 evidence: rolling-update-rollback
+# cluster dusttrack-dev, namespace dusttrack, Fri Dec 11 04:29:51 UTC 2026
+
+### Rolling update: frontend 1.2.0 -> 1.1.0 (RollingUpdate maxSurge 1, maxUnavailable 0)  (04:29:55Z)
+deployment.apps/frontend image updated
+deployment.apps/frontend annotated
+Waiting for deployment "frontend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "frontend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "frontend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "frontend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "frontend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "frontend" rollout to finish: 1 old replicas are pending termination...
+deployment "frontend" successfully rolled out
+Requests to https://k8s-dusttrac-dusttrac-09a3df9351-110356240.ap-south-1.elb.amazonaws.com/healthz during the change: 32
+  HTTP      32 200
+NAME                  DESIRED   CURRENT   READY   AGE     CONTAINERS   IMAGES                                                                   SELECTOR
+frontend-5d674dfb45   0         0         0       20m     frontend     862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.2.0   app.kubernetes.io/name=frontend,pod-template-hash=5d674dfb45
+frontend-679fc98499   0         0         0       7m53s   frontend     862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.2.0   app.kubernetes.io/name=frontend,pod-template-hash=679fc98499
+frontend-6fb8b55fdb   2         2         2       4m      frontend     862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.1.0   app.kubernetes.io/name=frontend,pod-template-hash=6fb8b55fdb
+frontend-7cfd8459cb   0         0         0       19m     frontend     862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.2.0   app.kubernetes.io/name=frontend,pod-template-hash=7cfd8459cb
+frontend-9b5bfbc75    0         0         0       6m10s   frontend     862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.2.0   app.kubernetes.io/name=frontend,pod-template-hash=9b5bfbc75
+frontend-b77b6f659    0         0         0       17m     frontend     862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.1.0   app.kubernetes.io/name=frontend,pod-template-hash=b77b6f659
+
+### Rollout history  (04:30:44Z)
+deployment.apps/frontend 
+REVISION  CHANGE-CAUSE
+5         1.2.0: PDBs, topology spread, namespace quota
+7         evidence: rolling update 1.2.0 -> 1.1.0
+8         evidence: rolling update 1.2.0 -> 1.1.0
+9         1.2.0: ALB readiness gate, preStop drain, 30 s deregistration
+12        evidence: rolling update 1.2.0 -> 1.1.0
+13        evidence: rolling update 1.2.0 -> 1.1.0
+
+
+### Rollback with kubectl rollout undo  (04:30:47Z)
+deployment.apps/frontend rolled back
+deployment.apps/frontend annotated
+Waiting for deployment "frontend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "frontend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "frontend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "frontend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "frontend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "frontend" rollout to finish: 1 old replicas are pending termination...
+deployment "frontend" successfully rolled out
+Requests to https://k8s-dusttrac-dusttrac-09a3df9351-110356240.ap-south-1.elb.amazonaws.com/healthz during the change: 23
+  HTTP      23 200
+Image after rollback: 862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:1.2.0
+deployment.apps/frontend 
+REVISION  CHANGE-CAUSE
+5         1.2.0: PDBs, topology spread, namespace quota
+7         evidence: rolling update 1.2.0 -> 1.1.0
+8         evidence: rolling update 1.2.0 -> 1.1.0
+9         1.2.0: ALB readiness gate, preStop drain, 30 s deregistration
+13        evidence: rolling update 1.2.0 -> 1.1.0
+14        evidence: rollback with kubectl rollout undo
+

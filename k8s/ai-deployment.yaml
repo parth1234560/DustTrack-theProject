@@ -41,11 +41,13 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels: { app.kubernetes.io/name: ai-service }
+          matchLabelKeys: [pod-template-hash]   # spread each revision on its own (rolling updates)
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
           labelSelector:
             matchLabels: { app.kubernetes.io/name: ai-service }
+          matchLabelKeys: [pod-template-hash]   # spread each revision on its own (rolling updates)
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001

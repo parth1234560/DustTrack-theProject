@@ -1,0 +1,7 @@
+# DustTrack UC07 evidence: crash-restart
+# cluster dusttrack-dev, namespace dusttrack, Fri Dec 11 04:13:31 UTC 2026
+
+### Crash: kill PID 1 in ai-service-f796c864-f2qkp (restarts before: 0); liveness/restart policy brings it back  (04:13:34Z)
+NAME                        READY   STATUS    RESTARTS      AGE     IP           NODE                                         NOMINATED NODE   READINESS GATES
+ai-service-f796c864-f2qkp   1/1     Running   1 (10s ago)   2m29s   10.40.7.91   ip-10-40-2-181.ap-south-1.compute.internal   <none>           <none>
+Restart count: 0 -> 1 (CloudWatch alarm 'dusttrack-dev-ai-service-restarts' watches this metric)

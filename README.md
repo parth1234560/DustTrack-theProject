@@ -167,7 +167,7 @@ k8s/             Kubernetes manifests: Deployments, Services, PVCs, HPA, Ingress
                  ExternalSecret, ConfigMap, ollama/ensure-model.sh (model init, shared with Compose)
 infra/eks/       Terraform for the AWS platform (modules: network, ecr, cicd, kms, secrets, cluster,
                  storage, tls, platform, monitoring)
-scripts/eks/     up.sh, deploy.sh, render.sh, demo.sh, down.sh
+scripts/eks/     up.sh, deploy.sh, render.sh, demo.sh, evidence.sh, down.sh
 .github/workflows/  pipeline.yml (CI/CD), rollback.yml, infra.yml (+ legacy terraform.yml)
 docker-compose.yml, .env.example, .dockerignore
 tests/integration/, tests/e2e/, tests/k8s/validate_manifests.py, scripts/run-tests.sh
@@ -179,17 +179,20 @@ backend/, frontend/, infra/terraform/   Legacy serverless MVP (kept for referenc
 
 | UC07 requirement | Implementation | Status |
 | --- | --- | --- |
-| EKS cluster + managed node group | Terraform `infra/eks` (EKS 1.36, 2 × m7i-flex.large, 2 AZs) | Applied to ap-south-1 |
-| Images in ECR | `dusttrack-{frontend,backend,ai}:1.0.0`; pipeline pushes `sha-<commit>` | **Pushed** |
-| Deployment / Service / Ingress | `k8s/`; HTTPS ALB Ingress for the frontend only | Validated offline |
-| HPA and probes | HPA for frontend and ai-service; probes on every container | Validated offline |
-| Rolling update and rollback | `scripts/eks/demo.sh rollout|rollback`; pipeline auto-rollback; `rollback.yml` | Written |
-| Monitoring | Container Insights, dashboard, alarms → SNS | Written |
+| EKS cluster + managed node group | Terraform `infra/eks` (13 modules; EKS 1.36, 2 × m7i-flex.large, 2 AZs) | **Live** in ap-south-1 |
+| Images in ECR | `dusttrack-{frontend,backend,ai}:1.0.0`–`1.2.0` (immutable); pipeline pushes `sha-<commit>` | **Pushed** |
+| Deployment / Service / Ingress | `k8s/`; HTTPS ALB Ingress (WAF) for the frontend only | **Deployed**, verified end to end |
+| Sign-in | Amazon Cognito user pool (groups = roles) | **Live** |
+| HPA and probes | HPA for frontend and ai-service; probes on every container; PDBs | **Verified**: 2 → 5 → 2 replicas (`docs/evidence/`) |
+| Rolling update and rollback | `scripts/eks/demo.sh rollout|rollback`; pipeline auto-rollback; `rollback.yml` | **Verified** with zero failed requests (`docs/evidence/`) |
+| Monitoring | Container Insights, dashboard, alarms → SNS e-mail | **Live** |
+| Governance | CloudTrail (validated, KMS), AWS Budget alerts | **Live** |
 
 ```bash
 scripts/eks/up.sh            # Terraform (~20 min, billing starts)
 scripts/eks/deploy.sh        # app onto the cluster
 scripts/eks/demo.sh ...      # rollout, rollback, HPA, self-healing
+scripts/eks/evidence.sh all  # record all demos into docs/evidence/
 scripts/eks/down.sh          # destroy everything + clean-up evidence
 ```
 

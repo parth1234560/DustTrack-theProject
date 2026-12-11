@@ -17,18 +17,25 @@ current_tag() { kubectl -n "$NS" get deploy "$1" -o jsonpath='{.spec.template.sp
 
 # Probe the public URL every 0.5 s until the flag file disappears; print the status-code tally.
 probe_start() { PROBE_FLAG="$(mktemp)"; PROBE_LOG="$(mktemp)"
-  ( while [ -f "$PROBE_FLAG" ]; do curl -sk -o /dev/null -w '%{http_code}\n' --max-time 3 "$URL/healthz" >> "$PROBE_LOG" || echo 000 >> "$PROBE_LOG"; sleep 0.5; done ) &
+  curl -sk -o /dev/null --max-time 10 "$URL/healthz" || true   # warm up DNS + TLS before measuring
+  ( while [ -f "$PROBE_FLAG" ]; do
+      code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 "$URL/healthz" 2>/dev/null)" || true
+      printf '%s %s\n' "$(date -u +%H:%M:%S)" "${code:-000}" >> "$PROBE_LOG"; sleep 0.5
+    done ) &
   PROBE_PID=$!; }
 probe_stop() { rm -f "$PROBE_FLAG"; wait "$PROBE_PID" 2>/dev/null || true
-  echo "Requests to $URL/healthz during the change: $(wc -l < "$PROBE_LOG")"; sort "$PROBE_LOG" | uniq -c | sed 's/^/  HTTP /'
+  echo "Requests to $URL/healthz during the change: $(wc -l < "$PROBE_LOG")"
+  awk '{print $2}' "$PROBE_LOG" | sort | uniq -c | sed 's/^/  HTTP /'
+  grep -v ' 200$' "$PROBE_LOG" | sed 's/^/  failed at /' || true
   rm -f "$PROBE_LOG"; }
 
 rollout_demo() {
   local d=frontend from to; from="$(current_tag $d)"; to="${ROLLOUT_TO_TAG:-1.1.0}"
   stamp "Rolling update: $d $from -> $to (RollingUpdate maxSurge 1, maxUnavailable 0)"
   probe_start
-  kubectl -n "$NS" annotate "deployment/$d" --overwrite "kubernetes.io/change-cause=evidence: rolling update $from -> $to"
   kubectl -n "$NS" set image "deployment/$d" "$d=$REGISTRY/dusttrack-$d:$to"
+  # change-cause is copied to the newest ReplicaSet, so set it after the change.
+  kubectl -n "$NS" annotate "deployment/$d" --overwrite "kubernetes.io/change-cause=evidence: rolling update $from -> $to"
   kubectl -n "$NS" rollout status "deployment/$d" --timeout=10m
   probe_stop
   kubectl -n "$NS" get rs -l "app.kubernetes.io/name=$d" -o wide
@@ -37,6 +44,7 @@ rollout_demo() {
   stamp "Rollback with kubectl rollout undo"
   probe_start
   kubectl -n "$NS" rollout undo "deployment/$d"
+  kubectl -n "$NS" annotate "deployment/$d" --overwrite "kubernetes.io/change-cause=evidence: rollback with kubectl rollout undo"
   kubectl -n "$NS" rollout status "deployment/$d" --timeout=10m
   probe_stop
   echo "Image after rollback: $(kubectl -n "$NS" get deploy $d -o jsonpath='{.spec.template.spec.containers[0].image}')"
