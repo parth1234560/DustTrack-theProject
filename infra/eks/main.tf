@@ -48,6 +48,7 @@ module "ecr" {
 
   project      = var.project
   repositories = var.ecr_repositories
+  create       = var.create_ecr_repositories
 }
 
 module "cicd" {
@@ -105,8 +106,11 @@ module "cluster" {
   node_disk_size_gb   = var.node_disk_size_gb
   deployer_role_arn   = module.cicd.role_arn
   deployer_group      = "${var.project}-deployers"
-  app_secret_arn      = module.secrets.secret_arn
-  app_kms_key_arn     = module.kms.key_arn
+
+  cluster_admin_principal_arns = var.cluster_admin_principal_arns
+  addon_versions               = var.eks_addon_versions
+  app_secret_arn               = module.secrets.secret_arn
+  app_kms_key_arn              = module.kms.key_arn
 
   # Container Insights log groups (with retention) must exist before the
   # CloudWatch agent add-on starts, or the agent creates them without retention.

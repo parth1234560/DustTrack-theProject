@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
 # Create the whole AWS platform with Terraform, then configure kubectl.
-#   scripts/eks/up.sh            (asks for confirmation before applying)
-# Cost while running: about USD 0.48 per hour (see docs/AWS_COST_ESTIMATE.md).
+#   scripts/eks/up.sh                  dev (the deployed environment)
+#   TF_ENV=prod scripts/eks/up.sh      another environment from infra/environments/
+# Cost while running: about USD 0.48 per hour (see docs/COST_ESTIMATE.md).
 source "$(dirname "$0")/common.sh"
 need terraform aws kubectl
 
 [ -f "$TF_DIR/terraform.tfvars" ] || log "No infra/eks/terraform.tfvars - using defaults (copy terraform.tfvars.example to set your IP and e-mail)"
 
-log "Terraform init"
-terraform -chdir="$TF_DIR" init -input=false
+log "Terraform init ($TF_ENV)"
+tf_init
 
-log "Terraform plan"
-terraform -chdir="$TF_DIR" plan -input=false -out=eks.tfplan
+log "Terraform plan ($TF_ENV)"
+terraform -chdir="$TF_DIR" plan -input=false "$TF_VAR_FILE" -out=eks.tfplan
+read -r -p "Apply this plan to environment '$TF_ENV'? Type 'apply': " answer
+[ "$answer" = "apply" ] || { rm -f "$TF_DIR/eks.tfplan"; die "aborted (nothing changed)"; }
 
 log "Terraform apply (about 20 minutes; billing starts)"
 terraform -chdir="$TF_DIR" apply -input=false eks.tfplan

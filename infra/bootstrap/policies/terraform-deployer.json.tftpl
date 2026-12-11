@@ -1,0 +1,150 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PlatformServicesInProjectRegionOnly",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:*",
+        "eks:*",
+        "autoscaling:*",
+        "elasticfilesystem:*",
+        "kms:*",
+        "logs:*",
+        "cloudwatch:*",
+        "sns:*",
+        "cloudtrail:*",
+        "wafv2:*",
+        "acm:*",
+        "cognito-idp:*",
+        "elasticloadbalancing:Describe*"
+      ],
+      "Resource": "*",
+      "Condition": { "StringEquals": { "aws:RequestedRegion": "${region}" } }
+    },
+    {
+      "Sid": "PublicAmiAndAddonParameters",
+      "Effect": "Allow",
+      "Action": ["ssm:GetParameter", "ssm:GetParameters"],
+      "Resource": "arn:aws:ssm:${region}::parameter/aws/service/*"
+    },
+    {
+      "Sid": "ProjectSecretsOnly",
+      "Effect": "Allow",
+      "Action": "secretsmanager:*",
+      "Resource": "arn:aws:secretsmanager:${region}:${account_id}:secret:dusttrack/*"
+    },
+    {
+      "Sid": "SecretsManagerAccountLevel",
+      "Effect": "Allow",
+      "Action": ["secretsmanager:GetRandomPassword", "secretsmanager:ListSecrets"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ProjectEcrRepositoriesOnly",
+      "Effect": "Allow",
+      "Action": "ecr:*",
+      "Resource": "arn:aws:ecr:${region}:${account_id}:repository/dusttrack-*"
+    },
+    {
+      "Sid": "EcrAccountLevel",
+      "Effect": "Allow",
+      "Action": ["ecr:GetAuthorizationToken", "ecr:DescribeRegistry"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ProjectBucketsOnly",
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "Resource": "arn:aws:s3:::dusttrack-*"
+    },
+    {
+      "Sid": "ListBuckets",
+      "Effect": "Allow",
+      "Action": "s3:ListAllMyBuckets",
+      "Resource": "*"
+    },
+    {
+      "Sid": "ProjectBudgetsOnly",
+      "Effect": "Allow",
+      "Action": "budgets:*",
+      "Resource": "arn:aws:budgets::${account_id}:budget/dusttrack-*"
+    },
+    {
+      "Sid": "IamReadOnly",
+      "Effect": "Allow",
+      "Action": ["iam:Get*", "iam:List*"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ProjectIamRolesAndPoliciesOnly",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole", "iam:DeleteRole", "iam:UpdateRole", "iam:UpdateRoleDescription",
+        "iam:UpdateAssumeRolePolicy", "iam:TagRole", "iam:UntagRole",
+        "iam:PutRolePolicy", "iam:DeleteRolePolicy",
+        "iam:AttachRolePolicy", "iam:DetachRolePolicy",
+        "iam:CreatePolicy", "iam:DeletePolicy", "iam:CreatePolicyVersion", "iam:DeletePolicyVersion",
+        "iam:SetDefaultPolicyVersion", "iam:TagPolicy", "iam:UntagPolicy",
+        "iam:CreateInstanceProfile", "iam:DeleteInstanceProfile", "iam:TagInstanceProfile",
+        "iam:AddRoleToInstanceProfile", "iam:RemoveRoleFromInstanceProfile",
+        "iam:PassRole"
+      ],
+      "Resource": [
+        "arn:aws:iam::${account_id}:role/dusttrack-*",
+        "arn:aws:iam::${account_id}:role/general-eks-node-group-*",
+        "arn:aws:iam::${account_id}:role/vpc-flow-log-role-*",
+        "arn:aws:iam::${account_id}:policy/dusttrack-*",
+        "arn:aws:iam::${account_id}:policy/AmazonEKS_*",
+        "arn:aws:iam::${account_id}:policy/vpc-flow-log-to-cloudwatch-*",
+        "arn:aws:iam::${account_id}:instance-profile/*"
+      ]
+    },
+    {
+      "Sid": "OidcProvidersForGithubAndEks",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateOpenIDConnectProvider", "iam:DeleteOpenIDConnectProvider",
+        "iam:UpdateOpenIDConnectProviderThumbprint", "iam:AddClientIDToOpenIDConnectProvider",
+        "iam:RemoveClientIDFromOpenIDConnectProvider",
+        "iam:TagOpenIDConnectProvider", "iam:UntagOpenIDConnectProvider"
+      ],
+      "Resource": [
+        "arn:aws:iam::${account_id}:oidc-provider/token.actions.githubusercontent.com",
+        "arn:aws:iam::${account_id}:oidc-provider/oidc.eks.${region}.amazonaws.com/*"
+      ]
+    },
+    {
+      "Sid": "ServiceLinkedRolesOfPlatformServices",
+      "Effect": "Allow",
+      "Action": "iam:CreateServiceLinkedRole",
+      "Resource": "arn:aws:iam::${account_id}:role/aws-service-role/*",
+      "Condition": {
+        "StringEquals": {
+          "iam:AWSServiceName": [
+            "eks.amazonaws.com", "eks-nodegroup.amazonaws.com", "autoscaling.amazonaws.com",
+            "elasticfilesystem.amazonaws.com", "elasticloadbalancing.amazonaws.com",
+            "wafv2.amazonaws.com", "ec2.amazonaws.com"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "NeverManageIdentitiesOrTheAccount",
+      "Effect": "Deny",
+      "Action": [
+        "iam:CreateUser", "iam:DeleteUser", "iam:CreateAccessKey", "iam:UpdateAccessKey",
+        "iam:CreateLoginProfile", "iam:UpdateLoginProfile", "iam:AttachUserPolicy", "iam:PutUserPolicy",
+        "iam:AddUserToGroup", "iam:CreateServiceSpecificCredential",
+        "organizations:*", "account:*"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "NeverDeleteTheStateBucket",
+      "Effect": "Deny",
+      "Action": ["s3:DeleteBucket", "s3:DeleteBucketPolicy", "s3:PutBucketVersioning"],
+      "Resource": "arn:aws:s3:::${state_bucket}"
+    }
+  ]
+}

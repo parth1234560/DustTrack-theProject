@@ -1,8 +1,11 @@
 # One private repository per application image.
+# ECR repositories are account-wide and shared by every environment ("build once,
+# promote"): the dev stack creates them (create = true); a prod stack in the same
+# account sets create = false and deploys the same, already-scanned image digests.
 # Immutable tags: a version (git SHA or semver) can never be overwritten, so every
 # deployment and every rollback points at exactly the bytes that were tested.
 resource "aws_ecr_repository" "this" {
-  for_each = toset(var.repositories)
+  for_each = var.create ? toset(var.repositories) : toset([])
 
   #checkov:skip=CKV_AWS_136:AES256 (AWS-managed) encryption; switching to KMS would recreate the repositories and delete the published images.
   name                 = "${var.project}-${each.key}"
@@ -36,4 +39,10 @@ resource "aws_ecr_lifecycle_policy" "this" {
       action = { type = "expire" }
     }]
   })
+}
+
+# Environments that do not own the repositories look them up instead.
+data "aws_ecr_repository" "existing" {
+  for_each = var.create ? toset([]) : toset(var.repositories)
+  name     = "${var.project}-${each.key}"
 }

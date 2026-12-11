@@ -9,12 +9,12 @@ terraform {
     tls        = { source = "hashicorp/tls", version = "~> 4.0" }
   }
 
-  # Remote state: an existing, encrypted, versioned S3 bucket created once by a
-  # separate bootstrap stack (kept outside this repository).
+  # Remote state: encrypted, versioned S3 bucket created by infra/bootstrap.
+  # The state key is per environment (partial configuration):
+  #   terraform init -reconfigure -backend-config=../environments/<env>/backend.hcl
   # S3-native locking (use_lockfile) - no DynamoDB table needed.
   backend "s3" {
     bucket       = "dusttrack-terraform-state-parth-2026"
-    key          = "dusttrack-eks/terraform.tfstate"
     region       = "ap-south-1"
     encrypt      = true
     use_lockfile = true

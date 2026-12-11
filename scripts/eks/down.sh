@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Tear everything down after the demo and record clean-up evidence.
-#   scripts/eks/down.sh
+#   scripts/eks/down.sh                dev
+#   TF_ENV=prod scripts/eks/down.sh    another environment from infra/environments/
 # Order matters: the ALB and EBS volumes are created by Kubernetes controllers,
 # not by Terraform, so the app is removed first and the controllers delete them.
 source "$(dirname "$0")/common.sh"
 need terraform aws kubectl
+tf_init >/dev/null
 load_outputs
 
-read -r -p "Destroy the DustTrack EKS platform in $AWS_ACCOUNT_ID/$AWS_REGION? Type 'destroy': " answer
+read -r -p "Destroy the DustTrack EKS platform '$TF_ENV' ($CLUSTER_NAME) in $AWS_ACCOUNT_ID/$AWS_REGION? Type 'destroy': " answer
 [ "$answer" = "destroy" ] || die "aborted"
 
 log "Delete the application (Ingress -> ALB, PVCs -> EBS volumes and EFS access points)"
@@ -26,7 +28,7 @@ for _ in $(seq 1 30); do
 done
 
 log "Terraform destroy"
-terraform -chdir="$TF_DIR" destroy -input=false -auto-approve
+terraform -chdir="$TF_DIR" destroy -input=false -auto-approve "$TF_VAR_FILE"
 
 log "Clean-up evidence"
 mkdir -p "$ROOT/docs/evidence/13-cleanup"

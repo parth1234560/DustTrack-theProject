@@ -62,3 +62,14 @@ variable "container_insights_log_groups" {
   description = "Names of the Container Insights log groups created beforehand (module monitoring)"
   type        = list(string)
 }
+
+variable "cluster_admin_principal_arns" {
+  description = "Additional IAM principals with cluster-admin access (e.g. the Terraform execution role)"
+  type        = list(string)
+  default     = []
+}
+
+variable "addon_versions" {
+  description = "Pinned EKS add-on versions (one per add-on)"
+  type        = map(string)
+}

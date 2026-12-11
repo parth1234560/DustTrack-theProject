@@ -78,6 +78,36 @@ variable "cluster_endpoint_public_access_cidrs" {
   }
 }
 
+variable "eks_addon_versions" {
+  description = "Pinned EKS add-on versions for kubernetes_version (list: aws eks describe-addon-versions --kubernetes-version <v> --addon-name <name>)"
+  type        = map(string)
+  default = {
+    "vpc-cni"                         = "v1.23.3-eksbuild.3"
+    "kube-proxy"                      = "v1.36.0-eksbuild.74"
+    "coredns"                         = "v1.14.7-eksbuild.42"
+    "eks-pod-identity-agent"          = "v1.5.0-eksbuild.3"
+    "metrics-server"                  = "v0.9.1-eksbuild.2"
+    "aws-ebs-csi-driver"              = "v1.69.0-eksbuild.1"
+    "aws-efs-csi-driver"              = "v4.0.0-eksbuild.1"
+    "amazon-cloudwatch-observability" = "v8.0.1-eksbuild.1"
+  }
+  validation {
+    condition = length(setsubtract(["vpc-cni", "kube-proxy", "coredns", "eks-pod-identity-agent", "metrics-server",
+    "aws-ebs-csi-driver", "aws-efs-csi-driver", "amazon-cloudwatch-observability"], keys(var.eks_addon_versions))) == 0
+    error_message = "eks_addon_versions needs a version for each of the 8 add-ons."
+  }
+}
+
+variable "cluster_admin_principal_arns" {
+  description = "Extra IAM principals given EKS cluster-admin access (e.g. the Terraform execution role from infra/bootstrap)"
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for a in var.cluster_admin_principal_arns : can(regex("^arn:aws:iam::[0-9]{12}:role/", a))])
+    error_message = "cluster_admin_principal_arns must be IAM role ARNs."
+  }
+}
+
 variable "node_instance_types" {
   description = "Instance types of the managed node group. Ollama requests 5 GiB RAM, so >= 8 GiB nodes. m7i-flex.large is Free Tier eligible."
   type        = list(string)
@@ -127,6 +157,12 @@ variable "ecr_repositories" {
   description = "ECR repositories (one per application image)"
   type        = list(string)
   default     = ["frontend", "backend", "ai"]
+}
+
+variable "create_ecr_repositories" {
+  description = "Create the ECR repositories in this environment (they are account-wide: true in dev, false in a prod stack in the same account)"
+  type        = bool
+  default     = true
 }
 
 # ---------------------------------------------------------------- CI/CD

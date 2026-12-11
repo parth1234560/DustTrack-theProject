@@ -51,36 +51,51 @@ module "eks" {
   authentication_mode                      = "API"
   enable_cluster_creator_admin_permissions = true # whoever runs terraform apply is cluster admin
 
-  access_entries = {
-    github_actions = {
-      principal_arn     = var.deployer_role_arn
-      kubernetes_groups = [var.deployer_group] # bound to the app namespace in modules/platform
-      type              = "STANDARD"
-    }
-  }
+  access_entries = merge(
+    {
+      github_actions = {
+        principal_arn     = var.deployer_role_arn
+        kubernetes_groups = [var.deployer_group] # bound to the app namespace in modules/platform
+        type              = "STANDARD"
+      }
+    },
+    # Extra cluster administrators, e.g. the Terraform execution role from infra/bootstrap,
+    # so Terraform can run under that role instead of the IAM user that created the cluster.
+    { for i, arn in var.cluster_admin_principal_arns : "admin_${i}" => {
+      principal_arn = arn
+      policy_associations = {
+        admin = {
+          policy_arn   = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+          access_scope = { type = "cluster" }
+        }
+      }
+    } }
+  )
 
+  # Add-on versions are pinned (var.addon_versions) so the same code always installs the same
+  # versions; tracking the latest build made plans drift whenever AWS published a new one.
   cluster_addons = {
     vpc-cni = {
-      most_recent    = true
+      addon_version  = var.addon_versions["vpc-cni"]
       before_compute = true
       # Enforce Kubernetes NetworkPolicies (k8s/networkpolicies.yaml).
       configuration_values = jsonencode({ enableNetworkPolicy = "true" })
     }
-    kube-proxy             = { most_recent = true }
-    coredns                = { most_recent = true }
-    eks-pod-identity-agent = { most_recent = true, before_compute = true }
-    metrics-server         = { most_recent = true } # feeds the HorizontalPodAutoscalers
+    kube-proxy             = { addon_version = var.addon_versions["kube-proxy"] }
+    coredns                = { addon_version = var.addon_versions["coredns"] }
+    eks-pod-identity-agent = { addon_version = var.addon_versions["eks-pod-identity-agent"], before_compute = true }
+    metrics-server         = { addon_version = var.addon_versions["metrics-server"] } # feeds the HorizontalPodAutoscalers
     aws-ebs-csi-driver = {
-      most_recent              = true
+      addon_version            = var.addon_versions["aws-ebs-csi-driver"]
       service_account_role_arn = module.ebs_csi_irsa.iam_role_arn
     }
     aws-efs-csi-driver = {
-      most_recent              = true
+      addon_version            = var.addon_versions["aws-efs-csi-driver"]
       service_account_role_arn = module.efs_csi_irsa.iam_role_arn
     }
     # CloudWatch Container Insights (enhanced observability) + Fluent Bit logs.
     amazon-cloudwatch-observability = {
-      most_recent              = true
+      addon_version            = var.addon_versions["amazon-cloudwatch-observability"]
       service_account_role_arn = module.cloudwatch_irsa.iam_role_arn
       # Referencing the pre-created log groups orders this add-on after them
       # (otherwise the agent creates them without retention or KMS). A plain
