@@ -101,12 +101,6 @@ variable "ecr_repositories" {
   default     = ["frontend", "backend", "ai"]
 }
 
-variable "import_existing_ecr" {
-  description = "Adopt the ECR repositories that were created with the AWS CLI before Terraform"
-  type        = bool
-  default     = true
-}
-
 # ---------------------------------------------------------------- CI/CD
 variable "github_repository" {
   description = "GitHub repository (owner/name) allowed to assume the CI/CD role via OIDC"

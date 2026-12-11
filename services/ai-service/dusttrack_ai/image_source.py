@@ -1,4 +1,4 @@
-"""Resolves image references to bytes (local read-only volume in Phase 1)."""
+"""Resolves image references to bytes (read-only volume: Docker volume locally, EFS on EKS)."""
 
 import base64
 import re

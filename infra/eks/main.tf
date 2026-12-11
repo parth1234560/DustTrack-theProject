@@ -1,16 +1,18 @@
 # DustTrack on Amazon EKS (UC07). One "terraform apply" builds the whole platform:
 #
 #   network     VPC over 2 AZs: public subnets (ALB, NAT), private subnets (nodes), flow logs
-#   ecr         3 image repositories (adopted from the AWS CLI with import blocks)
+#   ecr         3 image repositories: immutable tags, scan on push, lifecycle policy
 #   cicd        GitHub Actions OIDC role: push to ECR, deploy into the app namespace only
 #   cluster     EKS + managed node group + KMS secrets encryption + add-ons + IRSA roles
 #   storage     EFS for shared photo uploads (ReadWriteMany)
-#   kms         customer-managed key for Secrets Manager, EFS and logs
+#   kms         customer-managed key for Secrets Manager, EFS, logs and CloudTrail
+#   cognito     user pool, app client, inspector/supervisor groups, demo users
 #   secrets     application secrets in AWS Secrets Manager
 #   tls         self-signed certificate imported into ACM (no domain available)
 #   waf         AWS WAF on the ALB: IP reputation, bad inputs, core rules, rate limit
 #   platform    namespace, storage classes, AWS Load Balancer Controller, External Secrets, RBAC
 #   monitoring  Container Insights log groups, CloudWatch dashboard, alarms -> SNS e-mail
+#   governance  CloudTrail audit trail (validated, KMS) and an AWS Budget with e-mail alerts
 #
 # The application itself (k8s/) is deployed by the CI/CD pipeline or scripts/eks/deploy.sh.
 
@@ -46,14 +48,6 @@ module "ecr" {
 
   project      = var.project
   repositories = var.ecr_repositories
-}
-
-# The repositories were created with the AWS CLI before this stack existed.
-# Terraform adopts them instead of failing with "already exists".
-import {
-  for_each = toset(var.import_existing_ecr ? var.ecr_repositories : [])
-  to       = module.ecr.aws_ecr_repository.this[each.key]
-  id       = "${var.project}-${each.key}"
 }
 
 module "cicd" {
