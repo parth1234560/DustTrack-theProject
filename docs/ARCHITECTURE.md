@@ -92,7 +92,7 @@ Unmodified official image; its entrypoint is [k8s/ollama/ensure-model.sh](../k8s
 | `uploads` | `id` (32 hex) | `owner_id`, `content_type`, `image_key` (server-generated), `status`, `expires_at`, `size_bytes`, `sha256` |
 | `inspections` | `id` (`INS-XXXXXXXXXX`) | `segment_id`, `inspector_id`, `upload_id` (unique), `image_key`, `status`, `attempts`, `failure_code/reason`, `ai_severity`, `ai_assessment` (JSON), `review_severity`, `review` (JSON), timestamps |
 
-The image key format `inspections/<upload-id>/photo.<ext>` matches the legacy S3 key layout.
+The image key format `inspections/<upload-id>/photo.<ext>` is the same key layout an S3 adapter would use.
 
 ## 5. Cleaning-priority rule (backend, not AI)
 
@@ -126,16 +126,18 @@ Worked examples (age 0, unit-tested): HIGH + ARTERIAL = **85 HIGH** · MEDIUM + 
 | AI runtime | Self-hosted: no third-party AI key and no cloud credentials. Photos never leave the Docker host (or the cluster). Model weights live only in the `ollama-models` volume/PVC, never in an image |
 | Secrets and logging | No credentials in images or code. Logs contain method, path (no query), status and IDs; never tokens, passwords or image bytes. Verified with a grep over the container logs |
 
-## 7. Mapping to AWS
+## 7. Local vs AWS
 
-| Phase 1 component | Phase 2 replacement | Change needed |
+| Concern | Local (Docker Compose) | AWS (EKS, `infra/eks` + `k8s/`) |
 | --- | --- | --- |
-| `SqliteXRepository` | DynamoDB repositories | New adapter class plus wiring in `container.py` |
-| `LocalImageStorage` + `PUT /api/uploads/{id}` | S3 + presigned `PUT` URL | New `ImageStorage` adapter; `upload_url` becomes absolute (frontend already supports this) |
-| AI `LocalImageSource` | S3 image source (AI reads the object by key) | New source class; same `image_reference` contract |
-| Local auth adapter | Cognito JWT verification (JWKS) | **Done**: `services/cognito_auth.py`, selected with `AUTH_MODE=cognito` (used on EKS) |
-| Compose networks | Kubernetes Services + NetworkPolicy; AI service and Ollama ClusterIP only | **Prepared** in `k8s/` (not deployed) |
-| Nginx `/api` proxy | Keep the Nginx proxy behind an HTTPS ALB Ingress for the frontend | **Prepared**: `k8s/ingress.yaml` |
-| Env vars | ConfigMap `dusttrack-config` + Secret `dusttrack-secrets` synced from Secrets Manager (External Secrets) | **Prepared** |
-| Infrastructure | Terraform `infra/eks` (VPC, EKS, ECR, IAM, KMS, EFS, CloudWatch) | **Prepared** (not applied) |
-| `ollama-models` volume | PVC `ollama-models` (EBS gp3) + initContainer running the same script | **Prepared** |
+| Containers | 4 services on Compose networks | Deployments + Services in namespace `dusttrack`; AI service and Ollama ClusterIP only; NetworkPolicies |
+| Entry point | Nginx on `localhost:8080` | HTTPS ALB Ingress with AWS WAF in front of the Nginx frontend |
+| Sign-in | Local adapter (PBKDF2, HS256) | Amazon Cognito (`AUTH_MODE=cognito`, ID tokens verified via JWKS) |
+| Config and secrets | `.env` | ConfigMap + Secret synced from AWS Secrets Manager (External Secrets, IRSA) |
+| Photos | Docker volume | EFS (RWX, KMS) |
+| Database | SQLite in a volume | SQLite on an EBS gp3 PVC (single writer) |
+| Model | `ollama-models` volume | `ollama-models` PVC (EBS gp3) + init container running the same script |
+| Scaling | n/a | HPA on frontend and ai-service; PDBs; replicas spread across nodes |
+| Observability | `docker compose logs` | CloudWatch Container Insights, dashboard, alarms → SNS e-mail; CloudTrail |
+
+Next steps for production (not built): DynamoDB or RDS instead of SQLite (the repository layer already abstracts storage), S3 + presigned URLs instead of the upload endpoint (the `ImageStorage` interface is ready), and GPU nodes for inference.

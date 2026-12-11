@@ -1,6 +1,6 @@
 # Deploying DustTrack to Amazon EKS
 
-> **Status:** everything below is implemented and validated offline (`terraform validate`, Checkov, kubeconform, manifest checks, actionlint). The ECR images `1.0.0` are pushed. **No cluster has been created yet**: run §3 when you are ready to start billing. Rubric mapping, cost and demo script: [UC07_SUBMISSION.md](UC07_SUBMISSION.md).
+> **Status:** built and verified live on 2026-12-11 (app `1.2.0`, Cognito sign-in, recorded demos in [docs/evidence/](evidence/)), then torn down to stop billing. Rebuilding takes about 45 minutes: §3 (Terraform), §4 (images + deploy) or the CI/CD pipeline (§5). Rubric mapping, cost and demo script: [UC07_SUBMISSION.md](UC07_SUBMISSION.md).
 
 ## 1. What gets built
 
@@ -41,7 +41,7 @@ Equivalent by hand:
 ```bash
 cd infra/eks
 terraform init                 # S3 backend: dusttrack-terraform-state-parth-2026 / dusttrack-eks/terraform.tfstate
-terraform plan -out eks.tfplan # review the plan; the 3 ECR repositories are IMPORTED, not recreated
+terraform plan -out eks.tfplan # review the plan (or simply: scripts/eks/up.sh)
 terraform apply eks.tfplan
 aws eks update-kubeconfig --name dusttrack-dev --region ap-south-1
 ```
@@ -50,8 +50,11 @@ Confirm the SNS e-mail subscription that arrives at `alarm_email`.
 
 ## 4. Deploy the application
 
+The ECR repositories are empty after a rebuild, so push the images first (or let the pipeline do it, §5):
+
 ```bash
-IMAGE_TAG=1.0.0 scripts/eks/deploy.sh
+IMAGE_TAG=1.2.0 scripts/eks/push-images.sh   # build + push frontend, backend, ai
+IMAGE_TAG=1.2.0 scripts/eks/deploy.sh
 ```
 
 It renders `k8s/` with the account, region, ACM certificate and image tag (`scripts/eks/render.sh`), applies it, waits for the secret from Secrets Manager and for every rollout (Ollama downloads the model on first start), and prints the HTTPS URL of the ALB. The certificate is self-signed (no domain), so accept the browser warning.
@@ -155,7 +158,7 @@ kubectl -n dusttrack exec deploy/backend -- python -c \
 
 ## 9. Scaling and operations
 
-* **Inference is the bottleneck.** One Ollama pod processes one request at a time (`OLLAMA_NUM_PARALLEL=1`); CPU inference takes tens of seconds per photo. Inspections are asynchronous, so users are not blocked, but throughput is roughly one photo per inference time.
+* **Inference is the bottleneck.** One Ollama pod processes one request at a time (`OLLAMA_NUM_PARALLEL=1`); CPU inference takes about 2 minutes per photo on the Free Tier nodes (measured, DEVELOPMENT_DECISIONS D20). Inspections are asynchronous, so users are not blocked, but throughput is roughly one photo per inference time.
 * **Scale Ollama vertically first** (more vCPUs on the inference node, raise the CPU limit) or move to a GPU node.
 * **Scaling Ollama horizontally**: each replica needs the model on its own storage. Convert the Deployment to a StatefulSet with `volumeClaimTemplates` (one gp3 PVC per replica, each initialised by the same init container), or put the models on EFS (slower model load). Raise `OLLAMA_NUM_PARALLEL` only with matching memory.
 * **AI service and frontend** are stateless and have HPAs (`k8s/hpa.yaml`); the AI HPA adds availability, not inference capacity.
@@ -172,9 +175,9 @@ scripts/eks/down.sh
 
 Deletes the app first (so the controllers remove the ALB, EBS volumes and EFS access points), waits for the load balancer to disappear, runs `terraform destroy` (this also deletes the ECR repositories and their images), and writes a check of leftover resources to `docs/evidence/cleanup-<time>.txt`. Set `EKS_DEPLOY_ENABLED=false` in GitHub afterwards.
 
-## 11. Validation performed (offline)
+## 11. Validation performed
 
-* `terraform validate` against the pinned providers and modules; Checkov on Terraform: 101 passed, 0 failed (20 documented skips).
-* `kubectl kustomize k8s` → kubeconform strict (Kubernetes 1.32 schemas + CRD catalog): 30 resources valid; Checkov on the rendered manifests: 355 passed (accepted findings in UC07_SUBMISSION.md §7); `tests/k8s/validate_manifests.py`: 91 checks.
-* `scripts/eks/render.sh` tested with sample values (all placeholders replaced); ShellCheck on the scripts; actionlint on all workflows.
-* Not yet run: `terraform plan/apply`, a deployment to a real cluster, the pipeline on GitHub.
+* **Offline, on every push (GitHub Actions):** unit tests of all three services, `terraform validate`, Checkov on Terraform and on the rendered manifests, kubeconform (strict), `tests/k8s/validate_manifests.py` (101 checks), Trivy, actionlint.
+* **Live on EKS (2026-12-11):** Cognito sign-in for both roles, a photo assessed end to end by Ollama, rolling update / rollback / self-healing with **zero failed requests**, crash restart, HPA 2 → 5 → 2, CloudWatch alarms in `OK`, clean-up check after `terraform destroy`. Output in [docs/evidence/](evidence/).
+* Not yet run: the pipeline's build and deploy jobs (they need the repository variables, §5).
+

@@ -120,7 +120,7 @@ docker compose down -v         # remove everything including the model
 | `AI_SERVICE_TIMEOUT_SECONDS` | image `60`, Compose `300` | Read timeout for one assessment. Must exceed `OLLAMA_TOTAL_DEADLINE_SECONDS` |
 | `INTERNAL_API_TOKEN` | empty | Sent as `X-Internal-Token` if set |
 | `STALE_PROCESSING_MINUTES` | `5` | After this, stuck `PENDING`/`PROCESSING` → `FAILED` (retryable) |
-| `AUTH_MODE` | `local` | Only `local` exists in Phase 1 |
+| `AUTH_MODE` | `local` | `local` for Compose; `cognito` is used on EKS |
 | `AUTH_SECRET` | empty → random per start | HS256 signing key. Set it to keep sessions across restarts |
 | `TOKEN_TTL_MINUTES` | `480` | Session length |
 | `DEMO_INSPECTOR_PASSWORD` | Compose: `inspector-demo` | Creates or updates `inspector1`. Unset in the image, so no user is created |

@@ -2,10 +2,10 @@
 
 A short record of each decision, the alternatives considered and the reason for the choice.
 
-### D1. New `services/` tree; the legacy code is kept, not deleted
+### D1. New `services/` tree; the serverless prototype is retired
 
-* **Decision:** Build the three services under `services/`. Leave `backend/`, `frontend/` and `infra/terraform/` untouched.
-* **Why:** The legacy code is tightly bound to Lambda, DynamoDB, S3 and Cognito (see PROJECT_AUDIT.md §3), and the Terraform still describes the live dev environment. Keeping it intact avoids breaking that environment and keeps reference material for Phase 2. The reused *ideas and data* (seed roads, the upload contract, the status lifecycle, the Bedrock model choice, the error envelope, the S3 key layout) are listed in the audit.
+* **Decision:** Build the three services under `services/` as a fresh containerised app. The original serverless prototype (Next.js + Lambda + DynamoDB + Step Functions, Terraform in `infra/terraform`) was kept alongside at first and **removed from the repository on 2026-12-11** (it remains in git history).
+* **Why:** The prototype was tightly bound to Lambda, DynamoDB, S3 and Cognito; the UC07 brief needs portable container workloads. Ideas carried over: the seed roads, the two-step upload, the status lifecycle, the error envelope and the S3 key layout.
 
 ### D2. React + Vite instead of migrating the Next.js page
 
@@ -99,7 +99,7 @@ Terraform, EKS, ECR, Kubernetes manifests, HPA, Ingress, CI/CD deployment, Secre
 * **Readiness means "model present",** not "container started": the Compose health check and the Kubernetes readiness probe both run `ollama show "$OLLAMA_MODEL"`; the AI service additionally exposes `/ready`.
 * **Kustomize, not Helm:** plain manifests with one `kustomization.yaml` (images, the script ConfigMap, namespace). `secrets.example.yaml`, `ingress.example.yaml` and `storageclasses.example.yaml` are examples kept out of the kustomization so placeholders are never applied by accident.
 * **Storage:** models on an EBS gp3 RWO PVC (hence a single Ollama replica and the `Recreate` strategy); uploads on EFS RWX because backend and AI pods read and write the same photos; SQLite on gp3 RWO with one backend replica.
-* **Not deployed:** the manifests were validated offline only (kustomize render, kubeconform strict, a custom validator). No cluster, ECR repository or AWS resource was touched.
+* **At the time** the manifests were validated offline only; they were later deployed and verified on EKS (D18–D20, `docs/evidence/`).
 
 ### D18. EKS toolchain chosen against the UC07 rubric
 

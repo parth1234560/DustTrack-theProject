@@ -2,7 +2,7 @@
 
 **Course:** IT317E DevOps Engineering · **Use case:** UC07 (Unit 4, CO4) · **Rubric:** 70 marks
 
-> **Status (2026-12-11, be precise in the viva):** **deployed and verified on Amazon EKS** (cluster `dusttrack-dev`, ap-south-1, Kubernetes 1.36, 2 × m7i-flex.large), app version `1.2.0` from Amazon ECR, sign-in with Amazon Cognito, HTTPS through an ALB with AWS WAF. Verified live: both roles sign in through Cognito; a photo is assessed end to end by Ollama on EKS (~2 min on CPU); rolling update, rollback, self-healing, crash restart and HPA scale-out/in were recorded with zero failed requests (§4a). The GitHub Actions pipeline runs tests and scans on every push; its build and deploy jobs run once the repository variables are set (EKS_DEPLOYMENT.md, "Enable the CI/CD pipeline").
+> **Status (be precise in the viva):** on 2026-12-11 DustTrack was **deployed and verified on Amazon EKS** (cluster `dusttrack-dev`, ap-south-1, Kubernetes 1.36, 2 × m7i-flex.large, app `1.2.0` from ECR, Cognito sign-in, HTTPS ALB with AWS WAF): both roles signed in, a photo was assessed end to end by Ollama (~2 min on CPU), and rolling update, rollback, self-healing, crash restart and HPA scale-out/in were recorded with zero failed requests (§4a). The stack was then **destroyed to stop billing** (clean-up evidence in `docs/evidence/`); it is rebuilt for the demo in about 45 minutes (§5). The GitHub Actions pipeline runs tests and scans on every push; its build and deploy jobs run once the repository variables are set.
 
 ## 1. Problem and requirements
 
@@ -13,7 +13,7 @@ The platform team wants to evaluate Kubernetes on AWS with **self-healing, scali
 | UC07 key task | Where it is done |
 | --- | --- |
 | 1. EKS cluster with a managed node group (Terraform) | [infra/eks/modules/cluster](../infra/eks/modules/cluster/main.tf), `scripts/eks/up.sh` |
-| 2. Push images to ECR | `1.0.0`–`1.2.0` pushed (immutable tags); every commit: [pipeline.yml](../.github/workflows/pipeline.yml) `build` job (tag `sha-<git sha>`) |
+| 2. Push images to ECR | `scripts/eks/push-images.sh` (verified with `1.0.0`–`1.2.0`, immutable tags); every commit: [pipeline.yml](../.github/workflows/pipeline.yml) `build` job (tag `sha-<git sha>`) |
 | 3. Deployment, Service and Ingress manifests | [k8s/](../k8s/) (`*-deployment.yaml`, `ingress.yaml`) |
 | 4. HPA and readiness/liveness probes | [k8s/hpa.yaml](../k8s/hpa.yaml); probes on every container |
 | 5. Rolling update and rollback with kubectl | `scripts/eks/demo.sh rollout|rollback`, pipeline auto-rollback, [rollback.yml](../.github/workflows/rollback.yml) |
@@ -118,7 +118,7 @@ PDBs: frontend, ai-service (minAvailable 1) · replicas spread over both nodes �
 | --- | --- | --- |
 | 1 | Architecture (8) | §2 diagram (AZs, subnets, data flow), §3 Well-Architected, trade-off table |
 | 2 | AWS services (12) | §1 table; [infra/eks](../infra/eks/); live demo |
-| 3 | IaC (10) | 13 Terraform modules `network, ecr, cicd, kms, cognito, secrets, cluster, storage, waf, tls, platform, monitoring, governance`; variables + `terraform.tfvars.example`; remote S3 state with locking; ECR adopted by `import` blocks; `up.sh` / `down.sh` |
+| 3 | IaC (10) | 13 Terraform modules `network, ecr, cicd, kms, cognito, secrets, cluster, storage, waf, tls, platform, monitoring, governance`; variables + `terraform.tfvars.example`; remote S3 state with locking; `up.sh` / `down.sh` (full create and destroy verified) |
 | 4 | CI/CD (10) | [pipeline.yml](../.github/workflows/pipeline.yml): commit → tests → scans → image `sha-<commit>` in ECR → rolling deploy → smoke test → **automatic rollback**; manual [rollback.yml](../.github/workflows/rollback.yml) |
 | 5 | Security (8) | §7; Cognito sign-in; no AWS keys in the repo or CI; Secrets Manager + External Secrets; KMS; TLS + WAF; NetworkPolicies; CloudTrail; scans in CI |
 | 6 | Monitoring (7) | Container Insights add-on; dashboard + 8 alarms → SNS e-mail ([monitoring](../infra/eks/modules/monitoring/main.tf)); metrics-server feeding the HPAs; failure demos recorded in `docs/evidence/` |
@@ -147,7 +147,8 @@ What made the rollouts lossless (first recording dropped one request per change)
 # 0. Before the session (billing starts):
 cp infra/eks/terraform.tfvars.example infra/eks/terraform.tfvars   # set your IP /32 and e-mail
 scripts/eks/up.sh                                   # Terraform: VPC, EKS, add-ons, ... (~20 min)
-scripts/eks/deploy.sh                               # first deploy, Ollama pulls the model (~5-10 min)
+IMAGE_TAG=1.2.0 scripts/eks/push-images.sh         # ECR is empty after a rebuild (or push a commit: CI builds sha-<commit>)
+IMAGE_TAG=1.2.0 scripts/eks/deploy.sh               # first deploy, Ollama pulls the model (~5-10 min)
 
 # 1. Architecture + IaC: show infra/eks modules, terraform state list, the AWS console
 terraform -chdir=infra/eks state list | head -40

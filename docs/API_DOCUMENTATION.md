@@ -12,7 +12,7 @@
 
 Validation errors (422) add `details: [{field, message}]`.
 
-> This `/api` contract replaces the legacy `/v1` Lambda contract (`docs/api-contract.md`). It keeps the same two-step upload model (request an upload URL, `PUT` the bytes, submit), so an S3 adapter can slot in later.
+> Uploads are two-step (request an upload URL, `PUT` the bytes, submit), so an S3 presigned-URL adapter can slot in later without changing the frontend.
 
 ## Endpoints
 
