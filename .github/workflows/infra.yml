@@ -6,9 +6,9 @@ name: Infrastructure
 on:
   push:
     branches: [dusttrack-eks-deployment, main]
-    paths: ["infra/eks/**", ".github/workflows/infra.yml"]
+    paths: ["infra/**", ".github/workflows/infra.yml"]
   pull_request:
-    paths: ["infra/eks/**", ".github/workflows/infra.yml"]
+    paths: ["infra/**", ".github/workflows/infra.yml"]
   workflow_dispatch:
 
 permissions:
@@ -27,13 +27,15 @@ jobs:
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: 1.14.7
-      - run: terraform fmt -check -recursive
+      - run: terraform fmt -check -recursive ..
       - run: terraform init -backend=false -input=false
       - run: terraform validate
+      - name: Validate bootstrap stack (state bucket + Terraform role)
+        run: terraform -chdir=../bootstrap init -backend=false -input=false && terraform -chdir=../bootstrap validate
       - name: Checkov (Terraform security)
         uses: bridgecrewio/checkov-action@fbad74212186c2f7e34d7c9ca11520926da12d14 # v12.3150.0
         with:
-          directory: infra/eks
+          directory: infra
           framework: terraform
           download_external_modules: false
           quiet: true

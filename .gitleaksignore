@@ -1,0 +1,6 @@
+# gitleaks allow-list: reviewed false positives only (see docs/SECURITY.md).
+# tests/integration/test_backend_ai_integration.py: auth_secret is a fixed value for the in-process
+# integration test (TestClient), never used outside the test.
+5d66c024462ba04e9d42c34631897ed43645a707:tests/integration/test_backend_ai_integration.py:generic-api-key:82
+c6694295bb47773e7c72bc5c900bc282b5dcb29a:tests/integration/test_backend_ai_integration.py:generic-api-key:82
+1900d9a50df746258c5be30722d9ecf34c2febf7:tests/integration/test_backend_ai_integration.py:generic-api-key:82

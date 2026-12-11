@@ -50,6 +50,25 @@ jobs:
       - name: Run test suite
         run: sh scripts/run-tests.sh
 
+  terraform:
+    name: Terraform (fmt, validate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.14.7
+      - name: Format check (all stacks)
+        run: terraform fmt -check -recursive infra
+      # No AWS access needed: providers and modules are validated without a backend.
+      - name: Validate platform stack (infra/eks)
+        run: terraform -chdir=infra/eks init -backend=false -input=false && terraform -chdir=infra/eks validate
+      - name: Validate bootstrap stack (infra/bootstrap)
+        run: terraform -chdir=infra/bootstrap init -backend=false -input=false && terraform -chdir=infra/bootstrap validate
+
   security:
     name: Security scans
     runs-on: ubuntu-latest
@@ -58,7 +77,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Secret scan (fails the build on any finding)
+          fetch-depth: 0 # full history for the git secret scan
+      - name: Secret scan of the whole git history (gitleaks; fails on any finding)
+        # Reviewed false positives are listed in .gitleaksignore. Image pinned by digest.
+        run: >-
+          docker run --rm -v "$PWD:/repo" -w /repo
+          zricethezav/gitleaks:v8.24.3@sha256:e1b35e12a8c6fa8901f060459cfb6b2fc4c484d3afbe3b029733a3bbfab07055
+          git /repo --redact --no-banner --exit-code 1
+      - name: Secret scan of the working tree (Trivy; fails on any finding)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
@@ -86,7 +112,7 @@ jobs:
 
   build:
     name: Build, scan and push ${{ matrix.service.name }}
-    needs: [test, security]
+    needs: [test, terraform, security]
     if: github.event_name != 'pull_request' && vars.AWS_DEPLOY_ROLE_ARN != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -153,6 +179,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: eks-dev
+    # One deployment at a time to the shared cluster, whichever branch triggered it.
+    concurrency:
+      group: deploy-eks-dev
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write
