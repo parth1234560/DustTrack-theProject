@@ -1,27 +1,20 @@
-parth-terraform_accessKeys.csv
-dummy-cognito-user-for-test-cred
-*.tfstate
-*.tfstate.*
-.terraform/
-*.tfplan
-infra/terraform/terraform.tfvars
+# Secrets and local credentials: never commit
 .env
 .env.*
 !.env.example
-!frontend/.env.example
-node_modules/
-.next/
-out/
+*accessKeys*.csv
 
-# Phase 1 services
+# Terraform: state, plans, provider cache and local variable values
+*.tfstate
+*.tfstate.*
+*.tfplan
+.terraform/
+infra/eks/terraform.tfvars
+
+# Build and test output
+node_modules/
+dist/
 __pycache__/
 *.pyc
 .pytest_cache/
-dist/
 services/backend/data/
-
-# EKS stack (infra/eks): local variable values and plans
-infra/eks/terraform.tfvars
-infra/eks/*.tfplan
-*.tfstate
-*.tfstate.*

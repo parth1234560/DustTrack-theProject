@@ -14,7 +14,6 @@
 **/*.tfstate.*
 **/.terraform
 *accessKeys*.csv
-dummy-cognito-user-for-test-cred
 *.zip
 docs/
 infra/

@@ -19,7 +19,7 @@ name: CI/CD
 on:
   push:
     branches: [dusttrack-eks-deployment, main]
-    paths-ignore: ["docs/**", "**/*.md", "infra/**", ".github/workflows/infra.yml", ".github/workflows/terraform.yml"]
+    paths-ignore: ["docs/**", "**/*.md", "infra/**", ".github/workflows/infra.yml"]
   pull_request:
     branches: [dusttrack-eks-deployment, main]
     paths-ignore: ["docs/**", "**/*.md", "infra/**"]
