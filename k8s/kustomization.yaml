@@ -26,6 +26,7 @@ resources:
   - ollama-deployment.yaml
   - networkpolicies.yaml
   - hpa.yaml
+  - guardrails.yaml
   - ingress.yaml
   - external-secrets.yaml
 

@@ -86,7 +86,7 @@ spec:
           # vision encoder activations and an 8k KV cache). Sized to fit one
           # m7i-flex.large node (2 vCPU / 8 GiB). See EKS_DEPLOYMENT.md.
           resources:
-            requests: { cpu: 700m, memory: 5Gi }   # low request, bursts to the limit when idle CPU is free
+            requests: { cpu: 500m, memory: 5Gi }   # low request leaves room for spread app replicas; bursts to the 2-CPU limit
             limits: { cpu: "2", memory: 7Gi }
           startupProbe:
             httpGet: { path: /api/version, port: http }

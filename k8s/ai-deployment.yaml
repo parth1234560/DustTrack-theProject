@@ -32,6 +32,20 @@ spec:
     spec:
       terminationGracePeriodSeconds: 30
       automountServiceAccountToken: false
+      # Replicas on different nodes (hard rule: maxSkew 1; a lost node drops out of
+      # the count, so survivors still schedule) and AZs (soft), so losing one node
+      # or AZ leaves a replica serving.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app.kubernetes.io/name: ai-service }
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels: { app.kubernetes.io/name: ai-service }
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001

@@ -126,6 +126,16 @@ def main(rendered_path, compose_path) -> int:
               [p["port"] for p in block.get("ports", [])] == [443]
               and "169.254.0.0/16" in excluded and "10.0.0.0/8" in excluded)
     check("Backend uses Amazon Cognito on EKS", app_config.get("AUTH_MODE") == "cognito")
+    pdbs = {name: p["spec"]["selector"]["matchLabels"].get("app.kubernetes.io/name")
+            for name, p in by_kind.get("PodDisruptionBudget", {}).items()}
+    check("PodDisruptionBudgets keep frontend and ai-service available during drains",
+          sorted(pdbs.values()) == ["ai-service", "frontend"], str(pdbs))
+    check("Namespace has a ResourceQuota and LimitRange defaults",
+          bool(by_kind.get("ResourceQuota")) and bool(by_kind.get("LimitRange")))
+    for name in ("frontend", "ai-service"):
+        spread = deployments[name]["spec"]["template"]["spec"].get("topologySpreadConstraints", [])
+        check(f"{name} replicas spread across zones and nodes",
+              {c["topologyKey"] for c in spread} == {"topology.kubernetes.io/zone", "kubernetes.io/hostname"})
     check("AI uses http://ollama-inference:11434", app_config.get("OLLAMA_BASE_URL") == "http://ollama-inference:11434")
     check("AI_PROVIDER is ollama", app_config.get("AI_PROVIDER") == "ollama")
 
