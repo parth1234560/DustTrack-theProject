@@ -25,6 +25,20 @@ module "eks" {
   cluster_endpoint_public_access       = true
   cluster_endpoint_public_access_cidrs = var.public_access_cidrs
 
+  # The EKS metrics-server add-on serves on 10251, which the module's recommended
+  # node rules do not open. Without it the control plane cannot reach the
+  # metrics API (FailedDiscoveryCheck) and the HPAs show cpu: <unknown>.
+  node_security_group_additional_rules = {
+    ingress_cluster_metrics_server = {
+      description                   = "Control plane to metrics-server"
+      protocol                      = "tcp"
+      from_port                     = 10251
+      to_port                       = 10251
+      type                          = "ingress"
+      source_cluster_security_group = true
+    }
+  }
+
   # Envelope encryption of Kubernetes Secrets (customer-managed KMS key, rotation on).
   create_kms_key                  = true
   enable_kms_key_rotation         = true
