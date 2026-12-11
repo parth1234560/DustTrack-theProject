@@ -14,6 +14,13 @@ spec:
       app.kubernetes.io/name: backend
   template:
     metadata:
+      # Opt out of CloudWatch Application Signals auto-instrumentation: its injected
+      # OpenTelemetry agent shadows the opentelemetry version FastAPI needs (ImportError).
+      annotations:
+        instrumentation.opentelemetry.io/inject-python: "false"
+        instrumentation.opentelemetry.io/inject-java: "false"
+        instrumentation.opentelemetry.io/inject-nodejs: "false"
+        instrumentation.opentelemetry.io/inject-dotnet: "false"
       labels:
         app.kubernetes.io/name: backend
         app.kubernetes.io/component: api
