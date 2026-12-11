@@ -40,12 +40,17 @@ class Settings(BaseSettings):
     # marked FAILED (retryable) so they are never silently lost.
     stale_processing_minutes: int = Field(default=5, gt=0)
 
-    # Authentication. "local" is a development adapter, NOT production-secure.
-    auth_mode: Literal["local"] = "local"
+    # Authentication. "local" is a development adapter, NOT production-secure
+    # (Docker Compose). "cognito" uses an Amazon Cognito user pool (EKS).
+    auth_mode: Literal["local", "cognito"] = "local"
     auth_secret: str | None = None
     token_ttl_minutes: int = Field(default=480, gt=0)
     demo_inspector_password: str | None = None
     demo_supervisor_password: str | None = None
+    # AUTH_MODE=cognito only. Region defaults to the prefix of the pool id.
+    cognito_user_pool_id: str | None = None
+    cognito_client_id: str | None = None
+    cognito_region: str | None = None
 
     # Comma-separated list. Empty means no cross-origin access (same-origin via Nginx).
     cors_origins: str = ""

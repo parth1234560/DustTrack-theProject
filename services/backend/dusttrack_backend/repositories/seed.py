@@ -49,6 +49,9 @@ def seed_demo_data(settings: Settings, segments: SegmentRepository, users: UserR
             segments.upsert(segment)
         logger.info("Seeded %d demo road segments", len(DEMO_SEGMENTS))
 
+    if settings.auth_mode != "local":
+        return  # users live in the identity provider (Cognito), not in the local database
+
     demo_users = [
         ("USR-INSPECTOR-1", "inspector1", "Demo Inspector", Role.INSPECTOR, settings.demo_inspector_password),
         ("USR-SUPERVISOR-1", "supervisor1", "Demo Supervisor", Role.SUPERVISOR, settings.demo_supervisor_password),

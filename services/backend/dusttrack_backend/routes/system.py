@@ -31,7 +31,7 @@ def health(container: Container = Depends(get_container)):
 
 @router.post("/auth/login", response_model=LoginResponse, tags=["auth"],
              responses={401: {"model": ErrorResponse}},
-             summary="Sign in (local development auth adapter)")
+             summary="Sign in (local adapter, or Amazon Cognito when AUTH_MODE=cognito)")
 def login(body: LoginRequest, container: Container = Depends(get_container)):
     user, token, expires_at = container.auth.authenticate(body.username, body.password)
     return LoginResponse(

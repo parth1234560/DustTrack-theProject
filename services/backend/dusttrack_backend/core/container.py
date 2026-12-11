@@ -11,6 +11,7 @@ from ..repositories.sqlite import (
 )
 from ..services.ai_client import AIClient
 from ..services.auth_service import LocalAuthService
+from ..services.cognito_auth import CognitoAuthService
 from ..services.inspection_service import InspectionService
 from ..services.storage import ImageStorage, LocalImageStorage
 from .config import Settings
@@ -26,12 +27,13 @@ class Container:
     inspections: SqliteInspectionRepository
     storage: ImageStorage
     ai_client: AIClient
-    auth: LocalAuthService
+    auth: LocalAuthService | CognitoAuthService
     inspection_service: InspectionService
 
 
 def build_container(settings: Settings, *, ai_client: AIClient | None = None,
-                    storage: ImageStorage | None = None) -> Container:
+                    storage: ImageStorage | None = None,
+                    auth: LocalAuthService | CognitoAuthService | None = None) -> Container:
     db = Database(settings.database_path)
     users = SqliteUserRepository(db)
     segments = SqliteSegmentRepository(db)
@@ -40,6 +42,7 @@ def build_container(settings: Settings, *, ai_client: AIClient | None = None,
     storage = storage or LocalImageStorage(settings.upload_dir)
     ai_client = ai_client or AIClient(settings.ai_service_url, settings.ai_service_timeout_seconds,
                                       settings.internal_api_token)
-    auth = LocalAuthService(settings, users)
+    if auth is None:
+        auth = CognitoAuthService(settings, users) if settings.auth_mode == "cognito" else LocalAuthService(settings, users)
     service = InspectionService(settings, segments, uploads, inspections, storage, ai_client)
     return Container(settings, db, users, segments, uploads, inspections, storage, ai_client, auth, service)
