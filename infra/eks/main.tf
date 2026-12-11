@@ -79,11 +79,20 @@ module "kms" {
   cluster_name = local.cluster_name
 }
 
+module "cognito" {
+  source = "./modules/cognito"
+
+  name = "${var.project}-${var.environment}"
+}
+
 module "secrets" {
   source = "./modules/secrets"
 
-  secret_name = "${var.project}/${var.environment}/app"
-  kms_key_arn = module.kms.key_arn
+  secret_name          = "${var.project}/${var.environment}/app"
+  kms_key_arn          = module.kms.key_arn
+  demo_passwords       = module.cognito.demo_passwords
+  cognito_user_pool_id = module.cognito.user_pool_id
+  cognito_client_id    = module.cognito.client_id
 }
 
 module "cluster" {

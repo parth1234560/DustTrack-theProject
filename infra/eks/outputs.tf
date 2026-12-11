@@ -53,3 +53,11 @@ output "cloudwatch_dashboard_url" {
 output "alarm_topic_arn" {
   value = module.monitoring.alarm_topic_arn
 }
+
+output "cognito_user_pool_id" {
+  value = module.cognito.user_pool_id
+}
+
+output "cognito_client_id" {
+  value = module.cognito.client_id
+}
