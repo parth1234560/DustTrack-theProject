@@ -119,3 +119,10 @@ Terraform, EKS, ECR, Kubernetes manifests, HPA, Ingress, CI/CD deployment, Secre
 * **Why:** smallest change with real managed identity: the frontend and the API contract stay the same, the browser's CSP stays `connect-src 'self'`, and the `authenticate` / `resolve_token` interface of D10 made it a new adapter only. Trade-off: the password passes through the backend (as before); SRP or the Hosted UI would avoid that.
 * **Data:** inspections reference users by id, so the backend keeps a password-less `users` row per Cognito `sub`. A local user of the same name from before the switch is renamed, not deleted, so its inspections stay attached.
 
+### D20. Inference speed on Free Tier nodes (measured on EKS)
+
+* **Constraint:** the AWS account only allows Free Tier instance types; the only one with enough memory for Ollama is `m7i-flex.large` (2 vCPU = **1 physical core**, 8 GiB). A dry-run `RunInstances` does not check this restriction (it approved `m6i.xlarge`, which then failed), so AWS's Free Tier-eligible list is the reference.
+* **Measured** (Qwen2.5-VL-3B Q4_K_M, one request, in-cluster): 1,614 input tokens, of which **546 are text (8 s)** and **~1,070 come from the image (~80 s, vision encoder)**; output ~150 tokens. Ollama rescales every image to the same token budget: 448, 512 and 640 px photos all gave 1,614 input tokens and ~87 s.
+* **Changes:** `OLLAMA_NUM_THREAD=2` (Ollama uses physical cores only, i.e. 1 thread): output 3.8 → 5.2 tokens/s, input ~10 % faster; one photo went from ~140–170 s to **~116 s**. Photos are shrunk to 640 px before sending; this keeps requests small but does not change inference time.
+* **Not possible here:** larger CPUs (`c7i.2xlarge`) or a GPU node (`g4dn.xlarge`, seconds per photo) need a non-Free-Tier account. A smaller vision model would be faster but is not the verified model (D16).
+
