@@ -15,3 +15,6 @@ node_instance_types = ["m7i-flex.large"]
 node_desired_size   = 2
 
 alarm_email = "you@example.com"
+
+# Optional: fixed demo passwords instead of generated ones (14+ chars, upper, lower, number, symbol).
+# demo_passwords = { inspector1 = "...", supervisor1 = "..." }

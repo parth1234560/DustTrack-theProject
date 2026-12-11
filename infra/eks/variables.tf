@@ -145,3 +145,10 @@ variable "alarm_email" {
   type        = string
   default     = ""
 }
+
+variable "demo_passwords" {
+  description = "Optional fixed passwords of the Cognito demo users, e.g. { inspector1 = \"...\" }. Set only in the git-ignored terraform.tfvars; default: generated."
+  type        = map(string)
+  default     = {}
+  sensitive   = true
+}

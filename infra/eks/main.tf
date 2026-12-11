@@ -82,7 +82,8 @@ module "kms" {
 module "cognito" {
   source = "./modules/cognito"
 
-  name = "${var.project}-${var.environment}"
+  name           = "${var.project}-${var.environment}"
+  demo_passwords = var.demo_passwords
 }
 
 module "secrets" {

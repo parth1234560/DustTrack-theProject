@@ -84,8 +84,9 @@ resource "aws_cognito_user_group" "role" {
   description  = "DustTrack ${each.key} role"
 }
 
-# Demo accounts. Passwords are generated, stored in Secrets Manager (module
-# "secrets") and set as permanent, so no first-login password change is needed.
+# Demo accounts. Passwords are generated unless set in var.demo_passwords
+# (git-ignored terraform.tfvars), stored in Secrets Manager (module "secrets")
+# and set as permanent, so no first-login password change is needed.
 resource "random_password" "demo" {
   for_each         = var.demo_users
   length           = 20
@@ -97,11 +98,15 @@ resource "random_password" "demo" {
   min_special      = 2
 }
 
+locals {
+  demo_passwords = { for k, p in random_password.demo : k => lookup(var.demo_passwords, k, p.result) }
+}
+
 resource "aws_cognito_user" "demo" {
   for_each       = var.demo_users
   user_pool_id   = aws_cognito_user_pool.this.id
   username       = each.key
-  password       = random_password.demo[each.key].result
+  password       = local.demo_passwords[each.key]
   message_action = "SUPPRESS" # no invitation e-mail
   enabled        = true
 

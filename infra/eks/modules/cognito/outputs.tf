@@ -12,6 +12,6 @@ output "client_id" {
 
 output "demo_passwords" {
   description = "username => generated password (stored in Secrets Manager)"
-  value       = { for k, p in random_password.demo : k => p.result }
+  value       = local.demo_passwords
   sensitive   = true
 }

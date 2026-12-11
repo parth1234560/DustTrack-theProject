@@ -19,3 +19,10 @@ variable "demo_users" {
     error_message = "Each demo user role must be inspector or supervisor."
   }
 }
+
+variable "demo_passwords" {
+  description = "Optional fixed passwords (username => password); users not listed get a generated one. Must meet the pool's password policy."
+  type        = map(string)
+  default     = {}
+  sensitive   = true
+}
