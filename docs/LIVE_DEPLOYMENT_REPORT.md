@@ -117,6 +117,8 @@ reported as 66/68 rather than as zero downtime.
 | 3 | Dashboard ALB widgets empty | `SEARCH` term was quoted, so it required the whole dimension value to equal the ALB name | unquoted name; `terraform apply` 0 added / 1 changed / 0 destroyed | all ALB widgets return data |
 | 4 | **Alarm e-mails never delivered** (also on the first build) | SNS topic encrypted with the AWS-managed `alias/aws/sns` key, which CloudWatch alarms cannot use: *"CloudWatch Alarms does not have authorization to access the SNS topic encryption key"* | topic uses the customer-managed key; key policy grants `cloudwatch.amazonaws.com` (same account) Decrypt/GenerateDataKey; apply 0 / 2 / 0 | SNS delivered 2, failed 0 |
 | 5 | Evidence files of the first build were overwritten by the redeploy run (same date in the file name) | file name had only the date | originals restored from git (byte-identical) as `*-first-build-*`; scripts now put the time in the file name | git shows pure renames |
+| 6 | The CI/CD deploy job would have been rejected by Kubernetes | the CI group `dusttrack-deployers` has `edit` in the namespace, which may not modify ResourceQuota/LimitRange, but both were in `k8s/guardrails.yaml` (`kubectl auth can-i` → *no*) | moved both into Terraform (`modules/platform`) and adopted the live objects with an `import` block: plan *2 to import, 0 to add, 0 to change, 0 to destroy*; validator now checks that every manifest kind is CI-applicable | `terraform plan` = no changes; `kubectl apply --dry-run=server` of all 34 objects as the CI group accepted |
+| 7 | Build and deploy jobs skipped on GitHub | variables set on the `eks-dev` environment only; a job's `if:` is evaluated before its environment is loaded | set them as repository variables | test + security jobs green; deploy pending the variables |
 
 ## 7. Steps that remain manual
 
@@ -130,12 +132,12 @@ reported as 66/68 rather than as zero downtime.
    | `WAF_ACL_ARN` | `arn:aws:wafv2:ap-south-1:862994312911:regional/webacl/dusttrack-dev-alb/f4561e4f-20cc-4238-ade6-16a5bbe60f3b` |
    | `EKS_DEPLOY_ENABLED` | `true` |
 
-   plus environment `eks-dev` with a required reviewer. The ACM and WAF ARNs change on every rebuild.
+   as **repository** variables (not only on the environment), plus the environment `eks-dev` (optionally with a required reviewer). The ACM and WAF ARNs change on every rebuild.
 2. **Browser screenshots** of the application and the CloudWatch dashboard (taken by a person).
 
 ## 8. Cost
 
-Estimate (not a bill): **≈ USD 0.48/hour ≈ USD 11.5/day** while running ([AWS_COST_ESTIMATE.md](AWS_COST_ESTIMATE.md)). Running since 17:33 UTC on
+Estimate (not a bill): **≈ USD 0.48/hour ≈ USD 11.5/day** while running ([COST_ESTIMATE.md](COST_ESTIMATE.md)). Running since 17:33 UTC on
 2026-12-11. The AWS Budget e-mails at 50/80/100 %. Charges stop only after `scripts/eks/down.sh`.
 
 ## 9. Reproducing this deployment
@@ -158,5 +160,5 @@ scripts/eks/down.sh                                # destroy everything + leftov
 * Backend is a single replica (SQLite on a RWO EBS volume); Ollama is a single replica.
 * Self-signed certificate (no domain), so browsers show a warning.
 * Backend/AI images carry 5 HIGH Debian findings with no fix available yet (util-linux, perl).
-* The CI/CD deploy job has not run against this cluster yet (needs the GitHub variables above).
+* The CI/CD deploy job has not run against this cluster yet (needs the GitHub repository variables above). Its permissions were verified with a server-side dry-run as the CI identity.
 * The model gives a visual assessment only; it does not measure PM2.5/PM10.

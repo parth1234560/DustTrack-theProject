@@ -81,7 +81,7 @@ ALB+WAF ──► frontend (Nginx, HPA 2-6) ──/api──► backend (FastAPI
                                              └─ photos on EFS (RWX) ────────────┘
 NetworkPolicies: default deny · frontend ← anyone · backend ← frontend · ai-service ← backend · ollama ← ai-service
 Egress to the internet (HTTPS only): ollama (model download), backend (Cognito)
-PDBs: frontend, ai-service (minAvailable 1) · replicas spread over both nodes · ResourceQuota + LimitRange
+PDBs: frontend, ai-service (minAvailable 1) · replicas spread over both nodes · ResourceQuota + LimitRange (Terraform-owned)
 ```
 
 **Request data flow:** (1) browser → ALB (HTTPS) → frontend pod; (2) Nginx proxies `/api` → backend Service; (3) the photo is validated and written to EFS; (4) backend → ai-service with the photo reference; (5) ai-service reads the photo from EFS → Ollama `/api/chat` with a JSON schema; (6) validated assessment stored in SQLite on EBS; (7) priority computed; the browser polls for the result.
@@ -193,7 +193,7 @@ Verify with the [AWS Pricing Calculator](https://calculator.aws/) before the dem
 | Public IPv4 addresses (NAT, ALB) | ~3 | ~0.015 |
 | CloudTrail (first management-event trail free) + S3 log storage, Cognito (free tier) | small | <0.01 |
 | EFS, KMS, Secrets Manager, CloudWatch logs/metrics, ECR storage | small | ~0.03 |
-| **Total while running** | | **≈ 0.48 / hour** (details: [AWS_COST_ESTIMATE.md](AWS_COST_ESTIMATE.md)) |
+| **Total while running** | | **≈ 0.48 / hour** (details: [COST_ESTIMATE.md](COST_ESTIMATE.md)) |
 
 * One demo day (about 8 hours): **about USD 4**. Left running for a month: **about USD 350**, so destroy after use.
 * Biggest one-off data cost: the first model download (3.2 GB) through the NAT gateway, about USD 0.20.
@@ -216,7 +216,7 @@ Verify with the [AWS Pricing Calculator](https://calculator.aws/) before the dem
 | Supply chain | GitHub Actions pinned to commit SHAs, checkout without persisted token, least `permissions:` per job, Dependabot for actions, images, pip, npm and Terraform; OIDC trust limited to the deployment branches and the `eks-dev` environment (add a required reviewer to gate deploys) |
 | Scanning | Trivy (secrets, dependencies, images: CRITICAL blocks the push), Checkov on Terraform and on the rendered Kubernetes manifests, ECR scan on push |
 | Audit and governance | CloudTrail: multi-region trail, log-file validation (tamper evidence), KMS-encrypted, private TLS-only bucket with 30-day expiry; AWS Budget alerts |
-| Availability guardrails | PodDisruptionBudgets, hard per-node topology spread, ResourceQuota (no LoadBalancer/NodePort Services) and LimitRange defaults in the app namespace |
+| Availability guardrails | PodDisruptionBudgets, hard per-node topology spread, ResourceQuota (no LoadBalancer/NodePort Services) and LimitRange defaults in the app namespace; quota and LimitRange are managed by Terraform so the CI role (namespace `edit`) cannot raise its own limits |
 
 **Accepted findings (documented, not ignored):**
 * *Terraform:* module sources pinned by exact version, not commit hash; ECR uses AES-256 instead of KMS (switching would recreate the repositories); 7-day log retention (cost); no automatic rotation of the internal API token; Cognito advanced security (threat protection) not enabled (needs the paid Plus plan); demo passwords are in the Terraform state (encrypted S3 bucket).

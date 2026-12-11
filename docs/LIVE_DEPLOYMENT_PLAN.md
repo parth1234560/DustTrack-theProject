@@ -73,7 +73,7 @@ EBS/EFS CSI, CloudWatch agent), nodes use the node instance role.
 ## 5. Cost
 
 Estimate (not a bill): **about USD 0.48 per hour ≈ USD 11.5 per day ≈ USD 350 per 30 days** if left running.
-Breakdown, assumptions and alternatives: [AWS_COST_ESTIMATE.md](AWS_COST_ESTIMATE.md). One-off: model and image downloads through the NAT
+Breakdown, assumptions and alternatives: [COST_ESTIMATE.md](COST_ESTIMATE.md). One-off: model and image downloads through the NAT
 gateway (≈ 6-8 GB, ≈ USD 0.5). The account is on Free Tier instance types; charges may be offset by Free Tier credits, check the Billing console.
 The AWS Budget (USD 50/month) e-mails at 50/80/100 % actual and 100 % forecast.
 

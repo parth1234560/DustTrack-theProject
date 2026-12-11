@@ -8,6 +8,8 @@ Built for the UC07 brief *Microservice Deployment on Amazon EKS*: everything fro
 
 > A photo cannot measure PM2.5 or air quality. The model gives a *visual* assessment only, and every result needs a supervisor's review.
 
+**Presenting this project?** Start with the [presentation guide](docs/PRESENTATION_GUIDE.md): the story, how a request flows, every AWS and Kubernetes piece explained, the CI/CD pipeline, a live demo script, the numbers to remember and the problems we solved.
+
 | Inspector | Supervisor |
 | --- | --- |
 | ![Inspector view](docs/screenshots/02-inspector-result.png) | ![Supervisor dashboard](docs/screenshots/04-supervisor-dashboard.png) |
@@ -52,7 +54,7 @@ flowchart LR
 
 **Each service has one job.** Only the frontend is reachable from outside. Only the AI service may call Ollama. NetworkPolicies enforce both.
 
-More: [architecture](docs/ARCHITECTURE.md) · [design decisions](docs/DEVELOPMENT_DECISIONS.md) · [AI integration](docs/AI_INTEGRATION.md)
+More: [architecture](docs/ARCHITECTURE.md) · [platform decisions](docs/DESIGN_DECISIONS.md) · [design decisions](docs/DEVELOPMENT_DECISIONS.md) · [AI integration](docs/AI_INTEGRATION.md)
 
 ## Tools used, and what each one does here
 
@@ -117,7 +119,7 @@ More: [architecture](docs/ARCHITECTURE.md) · [design decisions](docs/DEVELOPMEN
 | **Probes** (startup / readiness / liveness) | Readiness keeps traffic away from pods that are not ready; liveness restarts stuck containers; startup gives Ollama time to load the model. | every Deployment |
 | **PodDisruptionBudget** | Keeps at least 1 frontend and 1 AI pod during node maintenance. | `k8s/guardrails.yaml` |
 | **NetworkPolicy** | Firewall between pods: deny everything, then allow only frontend → backend → AI service → Ollama (+ DNS, Cognito, model download). | `k8s/networkpolicies.yaml` |
-| **ResourceQuota / LimitRange** | Caps how much CPU, memory and storage the namespace can use, and sets defaults. | `k8s/guardrails.yaml` |
+| **ResourceQuota / LimitRange** | Caps how much CPU, memory and storage the namespace can use, and sets defaults. Owned by Terraform, because the CI/CD role must not be able to raise its own limits. | Terraform `platform` module |
 | **PersistentVolumeClaim / StorageClass** | Ask for EBS (gp3) and EFS storage; the CSI drivers create the actual volumes. | `k8s/*-pvc.yaml` |
 | **Pod Security Admission** | Namespace rule that rejects privileged pods (`baseline` enforced, `restricted` audited). | Terraform `platform` module |
 | **Helm** | Installs the two controllers below, from Terraform. | `infra/eks/modules/platform` |
@@ -142,16 +144,49 @@ More: [architecture](docs/ARCHITECTURE.md) · [design decisions](docs/DEVELOPMEN
 | --- | --- | --- |
 | **GitHub Actions** | The CI/CD pipeline: test → scan → build → push to ECR → rolling deploy → smoke test → automatic rollback on failure. | `.github/workflows/pipeline.yml` |
 | **GitHub OIDC** | Lets the pipeline get short-lived AWS credentials; no AWS keys are stored in GitHub. | `infra/eks/modules/cicd` |
-| **GitHub Environments** | `eks-dev` environment with a required reviewer: a person approves each deployment. | repo settings |
+| **GitHub Environments** | The deploy job runs in the `eks-dev` environment; only that environment (and the 2 deployment branches) may assume the AWS role. A required reviewer can be added so a person approves each deployment. | repo settings |
 | **pytest** | Unit and integration tests for the backend and AI service. | `services/*/tests`, `tests/integration` |
 | **Trivy** | Scans for leaked secrets, vulnerable dependencies and image vulnerabilities; blocks images with fixable CRITICAL issues; generates the SBOM (CycloneDX). | pipeline |
 | **Checkov** | Scans Terraform and Kubernetes manifests for insecure settings. | pipeline, `infra.yml` |
 | **kubeconform** | Checks every manifest against the Kubernetes schema. | `scripts/run-tests.sh` |
-| **Manifest validator** (own script, 102 checks) | Project rules: no public Services, probes and limits everywhere, NetworkPolicies present, HTTPS on the Ingress, and so on. | `tests/k8s/validate_manifests.py` |
+| **Manifest validator** (own script, 103 checks) | Project rules: no public Services, probes and limits everywhere, NetworkPolicies present, HTTPS on the Ingress, every object deployable by the CI role, and so on. | `tests/k8s/validate_manifests.py` |
 | **End-to-end tests** | Local smoke test (28 checks) and the live EKS test (22 checks: Cognito, 401/403, upload, AI result, review). | `tests/e2e/` |
 | **actionlint, ShellCheck** | Lint the workflow files and the shell scripts. | local / CI |
 | **Dependabot** | Opens pull requests when actions, base images, pip, npm or Terraform versions have updates. | `.github/dependabot.yml` |
 | **Git** | Version control: feature branch `dusttrack-eks-deployment`, conventional commit messages. | |
+
+## CI/CD: what happens on every push
+
+```mermaid
+flowchart LR
+  push([git push]) --> t[Test<br/>pytest · build · 103 manifest checks]
+  t --> s[Security scans<br/>Trivy · Checkov]
+  s --> b[Build ×3<br/>Trivy gate · SBOM<br/>push sha-commit to ECR]
+  b --> d[Rolling deploy<br/>kubectl apply · rollout status]
+  d --> k{smoke test<br/>via the ALB}
+  k -->|OK| done([live])
+  k -->|fail| rb[automatic<br/>rollout undo]
+```
+
+| Stage | What it does | Stops the pipeline if |
+| --- | --- | --- |
+| **Test** | Unit and integration tests of the 3 services inside Docker, frontend build, kubeconform + 103 project checks on the manifests | any test fails |
+| **Security scans** | Trivy (secrets, vulnerable dependencies), Checkov on the rendered Kubernetes manifests | a secret or a serious finding is found |
+| **Build, scan, push** | Builds each image, Trivy blocks fixable CRITICAL CVEs, CycloneDX SBOM, pushes `sha-<commit>` to ECR (immutable tag) | a critical vulnerability is found |
+| **Rolling deploy** | Logs in to AWS with **OIDC** (no stored keys), renders and applies the manifests, waits for every rollout, smoke-tests `/healthz` and `/api/health` through the ALB | rollout or smoke test fails → **automatic `kubectl rollout undo`** |
+
+**Least privilege:** the pipeline's AWS role can only push to the 3 ECR repositories and describe the cluster; inside Kubernetes it has
+the `edit` role in namespace `dusttrack` only. Its trust policy accepts only this repository, the branches `dusttrack-eks-deployment`
+and `main`, and the `eks-dev` environment.
+
+**One-time setup** (GitHub → Settings → Secrets and variables → Actions → **Variables** → *Repository variables*):
+`AWS_DEPLOY_ROLE_ARN`, `EKS_CLUSTER_NAME`, `ACM_CERTIFICATE_ARN`, `WAF_ACL_ARN` (values from `terraform -chdir=infra/eks output`) and
+`EKS_DEPLOY_ENABLED=true`, plus an environment named `eks-dev`. Without these variables the test and scan jobs still run, and build
+and deploy are skipped.
+
+**Status (2026-12-11):** test, security and Terraform-check jobs pass on GitHub. Before the first pipeline deploy, a server-side
+dry-run of the full deployment as the pipeline's own Kubernetes identity was accepted for every object. The first pipeline deploy is
+recorded in [docs/evidence/05-cicd/](docs/evidence/05-cicd/README.md) once it runs.
 
 ## Run it locally (no AWS needed)
 
@@ -179,16 +214,19 @@ Guide and troubleshooting: [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md)
 ```bash
 cp infra/eks/terraform.tfvars.example infra/eks/terraform.tfvars   # region, your IP, alert e-mail
 scripts/eks/up.sh                                # Terraform builds everything        (~20 min)
-IMAGE_TAG=1.2.0 scripts/eks/push-images.sh       # build + push the 3 images to ECR   (~5 min)
-IMAGE_TAG=1.2.0 scripts/eks/deploy.sh            # deploy, prints the HTTPS URL       (~10 min)
+IMAGE_TAG=1.4.0 scripts/eks/push-images.sh       # build + push the 3 images to ECR   (~5 min)
+IMAGE_TAG=1.4.0 scripts/eks/deploy.sh            # deploy, prints the HTTPS URL       (~10 min)
 
 scripts/eks/evidence.sh all                      # record rollout, rollback, self-heal, crash, HPA
 scripts/eks/down.sh                              # destroy everything + clean-up check
 ```
 
-After the one-time GitHub setup, every push to `main` or `dusttrack-eks-deployment` builds and deploys by itself. Full guide: [docs/EKS_DEPLOYMENT.md](docs/EKS_DEPLOYMENT.md)
+`TF_ENV` picks the environment (`dev` default, `prod`): values in [infra/environments/](infra/environments/README.md), same modules.
+State bucket and Terraform role: [infra/bootstrap/](infra/bootstrap/README.md). Live demo: [docs/ESE_DEMO_GUIDE.md](docs/ESE_DEMO_GUIDE.md).
 
-**Cost:** about **USD 0.48/hour** (~$11.5/day) while running, $0 when destroyed ([estimate](docs/AWS_COST_ESTIMATE.md)). An AWS Budget e-mails you at 50/80/100 %.
+Full guide: [docs/EKS_DEPLOYMENT.md](docs/EKS_DEPLOYMENT.md)
+
+**Cost:** about **USD 0.48/hour** (~$11.5/day) while running, $0 when destroyed ([estimate](docs/COST_ESTIMATE.md)). An AWS Budget e-mails you at 50/80/100 %.
 
 ## What was proven on the live cluster
 
@@ -214,7 +252,7 @@ Zero-downtime rollouts needed four things: the ALB pod readiness gate, a `preSto
 - **Identity:** Amazon Cognito (no self sign-up, strong password policy, optional MFA); every request's token is verified (signature, issuer, audience, expiry), and roles come from Cognito groups.
 - **Network:** private worker nodes; default-deny ingress *and* egress; each service may call only its next hop.
 - **Edge and encryption:** WAF (IP reputation, common exploits, rate limit), TLS 1.2/1.3, KMS for EKS secrets, Secrets Manager, EFS, logs and CloudTrail.
-- **Workloads:** non-root containers, dropped capabilities, read-only root filesystems, Pod Security Admission, resource quotas.
+- **Workloads:** non-root containers, dropped capabilities, read-only root filesystems, Pod Security Admission, resource quotas (owned by Terraform, out of CI's reach).
 - **Supply chain:** actions pinned to commit SHAs, Trivy blocks critical CVEs, Checkov on Terraform and manifests, Dependabot.
 
 Trade-offs that were accepted, and why: [docs/UC07_SUBMISSION.md §7](docs/UC07_SUBMISSION.md#7-security-summary)
@@ -241,13 +279,18 @@ docs/          guides, decisions, UC07 submission, recorded evidence
 
 | Doc | Read it for |
 | --- | --- |
+| [PRESENTATION_GUIDE.md](docs/PRESENTATION_GUIDE.md) | **Start here to present:** story, request flow, AWS + Kubernetes explained, CI/CD, demo script, key numbers, problems solved, glossary |
 | [UC07_SUBMISSION.md](docs/UC07_SUBMISSION.md) | Rubric mapping, architecture, Well-Architected, cost, security, demo script, viva notes |
 | [UC07_RUBRIC_MAPPING.md](docs/UC07_RUBRIC_MAPPING.md) · [ESE_UC07_GAP_ANALYSIS.md](docs/ESE_UC07_GAP_ANALYSIS.md) | Per criterion: what, why, where, how to demonstrate, evidence; audit with status of every item |
 | [LIVE_DEPLOYMENT_PLAN.md](docs/LIVE_DEPLOYMENT_PLAN.md) · [LIVE_DEPLOYMENT_REPORT.md](docs/LIVE_DEPLOYMENT_REPORT.md) | Pre-deployment audit and plan; what the live rebuild actually showed |
-| [OPERATIONS_RUNBOOK.md](docs/OPERATIONS_RUNBOOK.md) · [AWS_COST_ESTIMATE.md](docs/AWS_COST_ESTIMATE.md) | Incident procedures; cost estimate with assumptions |
-| [UC07_VIVA_PREPARATION.md](docs/UC07_VIVA_PREPARATION.md) · [evidence/](docs/evidence/README.md) | 40 viva questions with answers; recorded evidence by rubric criterion |
+| [ESE_DEMO_GUIDE.md](docs/ESE_DEMO_GUIDE.md) · [UC07_FINAL_AUDIT.md](docs/UC07_FINAL_AUDIT.md) | 5–7 minute demo script with fallbacks; final audit and scorecard (verified vs not verified) |
+| [OPERATIONS_RUNBOOK.md](docs/OPERATIONS_RUNBOOK.md) · [MONITORING_RUNBOOK.md](docs/MONITORING_RUNBOOK.md) | Incident procedures; logs, metrics, alarms, self-healing and how to diagnose a failed deployment |
+| [COST_ESTIMATE.md](docs/COST_ESTIMATE.md) · [RESOURCE_CLEANUP.md](docs/RESOURCE_CLEANUP.md) | Pricing Calculator inputs and cost model; cleanup plan and legacy-resource inventory |
+| [SECURITY.md](docs/SECURITY.md) · [CICD.md](docs/CICD.md) | Security controls and open items; pipeline steps, safeguards, setup, branching |
+| [DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md) | Platform decisions P1–P20 (EKS, networking, IaC, CI/CD, security, cost) with trade-offs |
+| [VIVA_QUESTIONS.md](docs/VIVA_QUESTIONS.md) · [evidence/](docs/evidence/README.md) | 58 viva questions with answers; recorded evidence by rubric criterion |
 | [EKS_DEPLOYMENT.md](docs/EKS_DEPLOYMENT.md) | Step-by-step AWS deployment and CI/CD setup |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Services, workflow, data model, security model |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [architecture.png](docs/architecture.png) | AWS architecture, request flow, EKS vs EC2, Well-Architected, HA limits; services, data model |
 | [DEVELOPMENT_DECISIONS.md](docs/DEVELOPMENT_DECISIONS.md) | Every decision with alternatives and reasons (D1–D20) |
 | [API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | REST API reference |
 | [AI_INTEGRATION.md](docs/AI_INTEGRATION.md) · [AI_INFERENCE_ARCHITECTURE.md](docs/AI_INFERENCE_ARCHITECTURE.md) | Prompt, output schema, model lifecycle |

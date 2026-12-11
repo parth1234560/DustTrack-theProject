@@ -27,7 +27,7 @@ cluster ([LIVE_DEPLOYMENT_REPORT.md](LIVE_DEPLOYMENT_REPORT.md)):
 | Image scanning (E) | ✅ after fixes: Trivy 0 fixable HIGH/CRITICAL (base-image upgrades, pip removed from runtime images); ECR scan lists 5 unfixable Debian HIGH per Python image |
 | NetworkPolicies (E) | ✅ 3 allowed paths connect, 5 denied paths blocked |
 | Repeatable create (C) | ✅ 152 created in 13 min; `terraform plan` afterwards: no changes |
-| CI/CD deploy job against the live cluster (D) | 🟡 still needs the GitHub repository variables (manual) |
+| CI/CD deploy job against the live cluster (D) | 🟡 **new finding fixed:** the CI role could not apply the ResourceQuota/LimitRange (now Terraform-owned; dry-run as the CI identity accepts every object). Test and scan jobs green on GitHub; the deploy run still needs the repository variables (manual) |
 
 ## Mandatory UC07 tasks
 
@@ -109,7 +109,7 @@ Deliverables (manifests, setup script `scripts/eks/up.sh`, HPA evidence, rollout
 
 | Item | Existing | Gap | Improvement | Status |
 | --- | --- | --- | --- | --- |
-| Pricing estimate | table in submission §6 | no calculator assumptions, no idle-cost analysis | [AWS_COST_ESTIMATE.md](AWS_COST_ESTIMATE.md) with Price List API prices | ✅ added |
+| Pricing estimate | table in submission §6 | no calculator assumptions, no idle-cost analysis | [COST_ESTIMATE.md](COST_ESTIMATE.md) with Price List API prices | ✅ added |
 | Right-sizing, tags, budget, cleanup | `default_tags`, Budget, quotas, `down.sh` | none | - | ✅ |
 
 ## H. Documentation and version control (5)
@@ -127,7 +127,7 @@ Deliverables (manifests, setup script `scripts/eks/up.sh`, HPA evidence, rollout
 | --- | --- | --- | --- | --- |
 | Live demo | environment destroyed | must be rebuilt | [LIVE_DEPLOYMENT_PLAN.md](LIVE_DEPLOYMENT_PLAN.md) | 🟡 |
 | Read-only snapshot for the examiner | `demo.sh status` | one-shot full snapshot | `scripts/eks/ese-demo.sh` | ✅ added |
-| Viva | §9 notes | 30-40 questions | [UC07_VIVA_PREPARATION.md](UC07_VIVA_PREPARATION.md) | ✅ added |
+| Viva | §9 notes | 30-40 questions | [VIVA_QUESTIONS.md](VIVA_QUESTIONS.md) | ✅ added |
 
 ## Known limitations (unchanged, stated honestly)
 

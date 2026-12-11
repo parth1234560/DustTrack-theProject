@@ -1,0 +1,34 @@
+# Terraform execution role policy (infra/bootstrap/policies/terraform-deployer.json.tftpl), validated 2026-12-11T20:33:12Z
+# Read-only checks: the role is NOT created yet (bootstrap not applied). A full apply/destroy under the role is NOT yet verified.
+
+## IAM Access Analyzer validate-policy (errors, security warnings, warnings, suggestions)
+findings: 0
+
+## IAM policy simulator (simulate-custom-policy), expected vs actual decision
+PASS  eks:CreateCluster                  *                                                            ap-south-1  expected allowed      got allowed
+PASS  eks:CreateCluster                  *                                                            us-east-1   expected implicitDeny got implicitDeny
+PASS  ec2:CreateVpc                      *                                                            ap-south-1  expected allowed      got allowed
+PASS  ec2:RunInstances                   *                                                            eu-west-1   expected implicitDeny got implicitDeny
+PASS  iam:CreateRole                     role/dusttrack-prod-x                                        ap-south-1  expected allowed      got allowed
+PASS  iam:CreateRole                     role/AdminRole                                               ap-south-1  expected implicitDeny got implicitDeny
+PASS  iam:AttachRolePolicy               role/parth-admin                                             ap-south-1  expected implicitDeny got implicitDeny
+PASS  iam:PassRole                       role/general-eks-node-group-1                                ap-south-1  expected allowed      got allowed
+PASS  iam:CreateUser                     user/x                                                       ap-south-1  expected explicitDeny got explicitDeny
+PASS  iam:CreateAccessKey                user/parth-terraform                                         ap-south-1  expected explicitDeny got explicitDeny
+PASS  s3:PutObject                       dusttrack-terraform-state-parth-2026/dusttrack-eks/terraform ap-south-1  expected allowed      got allowed
+PASS  s3:DeleteBucket                    dusttrack-terraform-state-parth-2026                         ap-south-1  expected explicitDeny got explicitDeny
+PASS  s3:GetObject                       someone-else/x                                               ap-south-1  expected implicitDeny got implicitDeny
+PASS  secretsmanager:CreateSecret        secret:dusttrack/prod/app                                    ap-south-1  expected allowed      got allowed
+PASS  secretsmanager:GetSecretValue      secret:other/x                                               ap-south-1  expected implicitDeny got implicitDeny
+PASS  ecr:CreateRepository               repository/dusttrack-frontend                                ap-south-1  expected allowed      got allowed
+PASS  ecr:DeleteRepository               repository/other                                             ap-south-1  expected implicitDeny got implicitDeny
+PASS  lambda:CreateFunction              *                                                            ap-south-1  expected implicitDeny got implicitDeny
+PASS  dynamodb:DeleteTable               *                                                            ap-south-1  expected implicitDeny got implicitDeny
+PASS  organizations:LeaveOrganization    *                                                            ap-south-1  expected explicitDeny got explicitDeny
+PASS  iam:CreateOpenIDConnectProvider    oidc-provider/token.actions.githubusercontent.com            ap-south-1  expected allowed      got allowed
+PASS  budgets:ModifyBudget               budget/dusttrack-dev-monthly                                 ap-south-1  expected allowed      got allowed
+22/22 decisions as expected
+
+## Current Terraform identity (for comparison)
+arn:aws:iam::862994312911:user/parth-terraform
+attached: AdministratorAccess

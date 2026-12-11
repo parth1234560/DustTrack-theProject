@@ -1,0 +1,55 @@
+%% Source of docs/architecture.png (render: see docs/ARCHITECTURE.md). Matches the deployed dev environment.
+flowchart LR
+  user([Browser<br/>inspector / supervisor])
+  dev([Developer<br/>git push])
+
+  subgraph gh[GitHub]
+    gha[GitHub Actions<br/>test · terraform · scans · build · deploy]
+  end
+
+  subgraph aws[AWS · ap-south-1]
+    direction LR
+    waf[AWS WAF<br/>IP reputation · bad inputs<br/>core rules · rate limit]
+    alb[Application Load Balancer<br/>HTTPS 443 · ACM cert<br/>HTTP 80 → 443]
+    cp[EKS control plane 1.36<br/>AWS-managed · multi-AZ<br/>API server · etcd · scheduler]
+    ecr[(Amazon ECR<br/>frontend · backend · ai<br/>immutable tags · scan on push)]
+    cog[Amazon Cognito<br/>user pool · groups]
+    sm[Secrets Manager<br/>dusttrack/dev/app · KMS]
+    iam[IAM<br/>GitHub OIDC role · node role<br/>IRSA roles per controller]
+    cw[CloudWatch<br/>Container Insights · logs<br/>dashboard · 8 alarms]
+    sns[SNS → e-mail]
+    efs[(Amazon EFS<br/>photos · RWX · KMS)]
+
+    subgraph vpc[VPC 10.40.0.0/16]
+      direction TB
+      igw[Internet gateway]
+      subgraph aza[AZ ap-south-1a]
+        direction TB
+        puba[Public subnet 10.40.200.0/24<br/>ALB node · NAT gateway + EIP]
+        subgraph privA[Private 10.40.0.0/20]
+          n1[Worker node 1 · m7i-flex.large<br/>frontend · ai-service · ollama<br/>EBS gp3: model 20 GiB]
+        end
+      end
+      subgraph azb[AZ ap-south-1b]
+        direction TB
+        pubb[Public subnet 10.40.201.0/24<br/>ALB node]
+        subgraph privB[Private 10.40.16.0/20]
+          n2[Worker node 2 · m7i-flex.large<br/>frontend · ai-service · backend<br/>EBS gp3: SQLite 5 GiB]
+        end
+      end
+    end
+  end
+
+  user -->|HTTPS| waf --> alb
+  alb -->|target type ip<br/>frontend pods only| n1 & n2
+  alb -.- puba & pubb
+  n1 & n2 -->|outbound: image pulls,<br/>model download, Cognito| puba --> igw
+  cp <-->|kubelet · IAM-authenticated API| n1 & n2
+  n1 & n2 ---|EFS mount targets| efs
+  n1 & n2 -->|pull| ecr
+  n2 -->|sign-in · JWKS| cog
+  sm -->|External Secrets IRSA| n2
+  n1 & n2 -->|metrics · logs| cw --> sns
+  dev --> gha -->|OIDC, short-lived role| iam
+  gha -->|push sha-commit| ecr
+  gha -->|kubectl apply · rollout · smoke test| cp

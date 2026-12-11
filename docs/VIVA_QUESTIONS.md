@@ -170,5 +170,107 @@ The brief asks for Kubernetes. It also gives portable manifests, HPA, PDBs, Netw
 External Secrets). ECS would be simpler for a small team but is AWS-specific.
 
 **40. What did you personally do?**
-Everything in the repository: the three services and their tests, Dockerfiles, Kubernetes manifests, Terraform modules, CI/CD, security
-controls, monitoring, scripts, the live deployment, and the evidence.
+Everything on the branch `dusttrack-eks-deployment` (all 45 commits, mine): the three services and their tests, Dockerfiles,
+Kubernetes manifests, the 13 Terraform modules and the environment/bootstrap configuration, the CI/CD workflows, security controls,
+monitoring, scripts, the live deployments and the recorded evidence. The earlier serverless prototype on `main` (Lambda backend,
+first frontend demo) had commits from two teammates; it was retired (DEVELOPMENT_DECISIONS D1) and none of it runs on EKS.
+
+## CI/CD details
+
+**41. How does GitHub Actions get into AWS without access keys?**
+OIDC. GitHub signs a short-lived token for each run naming the repository, branch and environment. IAM trusts GitHub's issuer and lets
+only this repository, the branches `dusttrack-eks-deployment` and `main`, and the environment `eks-dev` assume
+`dusttrack-dev-github-actions`. The credentials expire after about an hour; nothing is stored in GitHub.
+
+**42. What can the pipeline do inside the cluster, and how did you check it?**
+An EKS access entry maps its role to the group `dusttrack-deployers`, which has the `edit` role in namespace `dusttrack` only.
+I checked it with `kubectl auth can-i ... --as-group=dusttrack-deployers` and a `kubectl apply --dry-run=server` of the full rendered
+manifest as that group. That check found that the CI role could not apply the ResourceQuota and LimitRange, so they moved into
+Terraform: the pipeline should never be able to raise its own limits. A test now fails if a manifest needs more than `edit`.
+
+**43. What happens if a deployment from the pipeline is bad?**
+`kubectl rollout status` waits up to 10 minutes per Deployment, then a smoke test calls `/healthz` and `/api/health` through the ALB.
+If either fails, the job runs `kubectl rollout undo` on backend, ai-service and frontend. Frontend and ai-service use
+`maxUnavailable: 0`, so their old pods are never removed before new ones are ready and users keep being served (recorded: failed
+deploy with a missing image tag, `evidence/10-rollback`). The backend uses `Recreate` (its SQLite volume can attach to one pod only),
+so a backend change has a short API gap. There is also a manual `rollback.yml` workflow.
+
+## More Kubernetes, AWS and design questions
+
+**44. How do pods find each other (service discovery)?**
+Each Service gets a stable virtual IP and a DNS name from CoreDNS: `backend.dusttrack.svc.cluster.local`, short `backend` inside the
+namespace. Nginx proxies to `http://backend:8000`, the backend calls `http://ai-service:8001`, the AI service calls
+`http://ollama-inference:11434`. kube-proxy forwards the Service IP to a ready pod. Pod IPs change; Service names do not.
+
+**45. ClusterIP vs NodePort vs LoadBalancer - and why none of yours is NodePort/LoadBalancer?**
+ClusterIP is reachable only inside the cluster; NodePort opens a port on every node; LoadBalancer asks AWS for a load balancer per
+Service. All four DustTrack Services are ClusterIP. The single public entry is the Ingress → ALB. The namespace ResourceQuota sets
+`services.loadbalancers: 0` and `services.nodeports: 0`, so nobody can expose a Service by accident.
+
+**46. Ingress vs ALB?**
+The Ingress is a Kubernetes object that *describes* routing (host/path → Service, TLS, annotations). The ALB is the AWS load balancer
+that *does* it. The AWS Load Balancer Controller watches the Ingress and creates/updates the ALB, listeners, target group and WAF
+association. Without the controller the Ingress would do nothing.
+
+**47. What is metrics-server, and how is it different from Container Insights?**
+metrics-server collects current CPU/memory from each kubelet and serves the Metrics API that `kubectl top` and the HPA read; it keeps
+no history. Container Insights (CloudWatch agent + Fluent Bit) ships metrics and logs to CloudWatch, where they are stored, graphed and
+alarmed on. The HPA does not use CloudWatch.
+
+**48. ECR vs Docker Hub?**
+ECR is private, in the same region as the nodes (fast pulls, no rate limits, no internet egress for app images), uses IAM (node role
+pulls, CI role pushes - no registry passwords), scans on push, supports immutable tags and lifecycle policies. Docker Hub would need
+credentials for private images and has pull limits. Public base images (python, nginx, ollama) still come from Docker Hub.
+
+**49. Security groups vs NetworkPolicies?**
+Security groups are AWS firewalls on network interfaces (ALB, nodes, EFS): e.g. only the ALB may reach the frontend port, only nodes
+may reach EFS. NetworkPolicies are Kubernetes firewalls between **pods**, enforced by the VPC CNI on the node: e.g. only the AI service
+may reach Ollama, even though both run on the same nodes. DustTrack uses both layers.
+
+**50. What do SNS and KMS do in DustTrack?**
+SNS is the topic `dusttrack-dev-alarms`: CloudWatch alarms publish to it, it e-mails the subscriber. KMS holds customer-managed keys
+that encrypt EKS Secrets in etcd, Secrets Manager, EFS, the Container Insights log groups, CloudTrail and the SNS topic. Lesson learnt:
+CloudWatch alarms cannot publish to a topic encrypted with the AWS-managed `alias/aws/sns` key; alarm e-mails failed silently until the
+topic was switched to the CMK with a key policy for `cloudwatch.amazonaws.com`.
+
+**51. Is a Kubernetes Secret encrypted?**
+In the API a Secret is only base64-encoded - anyone who may read it sees the value. DustTrack protects it by (1) envelope encryption of
+Secrets in etcd with a KMS key, (2) RBAC: app pods do not mount a service-account token, and the CI role is limited to the namespace,
+(3) the source of truth is Secrets Manager, synced by External Secrets, so nothing secret is in Git.
+
+**52. Why does the backend have only one replica?**
+It stores data in SQLite, which allows one writer, on an EBS volume that can attach to one node (ReadWriteOnce). Two replicas would
+corrupt or fail to mount the database. So it uses `Recreate` and is restarted by Kubernetes if it dies, with a short API gap. The fix
+is a shared database (RDS or DynamoDB); the repository layer already abstracts storage.
+
+**53. Why does Ollama have only one replica?**
+The model (3.2 GB) lives on a ReadWriteOnce EBS volume and needs ~5 GiB RAM; a second replica would need its own copy and would not
+fit on 8 GiB nodes next to the other pods. One Ollama pod processes one request at a time (`OLLAMA_NUM_PARALLEL=1`), so throughput is
+about one photo per 2-3 minutes. Scaling it means GPU nodes or larger nodes and the model baked into the image or on shared storage.
+
+**54. Why EKS and not just one EC2 instance running Docker Compose?**
+One instance is one failure domain: an instance or AZ failure stops everything, updates mean downtime, and scaling means a bigger
+instance. On EKS, crashed containers restart, stateless services run on two nodes in two AZs and scale with load, releases roll out
+pod by pod and roll back with one command, and pods are isolated by NetworkPolicies. Compose is still used for local development.
+
+**55. How do you show environment parity without paying for a second cluster?**
+`infra/environments/dev` and `prod` use the same Terraform modules with different values (CIDR, AZ count, NAT per AZ, node counts,
+CI trust) and different state keys. `dev` is deployed; for `prod` a read-only `terraform plan` shows 160 resources to add, including 3
+NAT gateways over 3 AZs, and reuses dev's ECR repositories ("build once, promote"). Applying it is one command (`TF_ENV=prod up.sh`).
+
+**56. What is configuration drift and how did you find some?**
+Drift is when the real infrastructure, or what the code would produce, differs from what was reviewed. `terraform plan
+-detailed-exitcode` returns 2 when there are changes. During the final audit a plan suddenly wanted to update CoreDNS: the add-ons
+used "latest version", and AWS had published a new build. Fix: pin every add-on version, so the same code always gives the same
+cluster; upgrades are now deliberate.
+
+**57. Who runs Terraform, with which permissions?**
+Today an IAM user (not root) with AdministratorAccess, from the operator's laptop; never CI. `infra/bootstrap` defines a dedicated
+role limited to the platform's services, the region and the project's name prefixes, and explicitly denies creating users or access
+keys. It passed IAM Access Analyzer and 22 policy-simulator checks; it is not applied yet, and the switch-over is documented so no
+one is locked out.
+
+**58. Which Well-Architected trade-offs did you make on purpose?**
+Cost over reliability in dev: one NAT gateway, Free Tier nodes, single-replica stateful services. Simplicity over performance: CPU
+inference instead of a GPU the account does not allow. Security over convenience: private nodes and namespace-only CI rights; the one
+exception is the public (IAM-authenticated) EKS endpoint so GitHub-hosted runners can deploy.

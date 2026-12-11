@@ -32,16 +32,20 @@ Default: managed node group of **2 × m7i-flex.large** (2 vCPU, 8 GiB; Free Tier
 ## 3. Create the platform (Terraform)
 
 ```bash
-cp infra/eks/terraform.tfvars.example infra/eks/terraform.tfvars   # edit IP and e-mail
+cp infra/eks/terraform.tfvars.example infra/eks/terraform.tfvars   # personal values: IP, e-mail, demo passwords (git-ignored)
 scripts/eks/up.sh        # terraform init + plan + apply (~20 min), then aws eks update-kubeconfig
+TF_ENV=prod scripts/eks/up.sh   # same code, prod values and state (only plan it; applying creates a second cluster)
 ```
+
+Environment values live in `infra/environments/<env>/terraform.tfvars`, and the state key in `infra/environments/<env>/backend.hcl`
+(`TF_ENV`, default `dev`). The state bucket and a least-privilege Terraform role are defined in [`infra/bootstrap`](../infra/bootstrap/README.md).
 
 Equivalent by hand:
 
 ```bash
 cd infra/eks
-terraform init                 # S3 backend: dusttrack-terraform-state-parth-2026 / dusttrack-eks/terraform.tfstate
-terraform plan -out eks.tfplan # review the plan (or simply: scripts/eks/up.sh)
+terraform init -reconfigure -backend-config=../environments/dev/backend.hcl   # key dusttrack-eks/terraform.tfstate
+terraform plan -var-file=../environments/dev/terraform.tfvars -out eks.tfplan  # review (or simply: scripts/eks/up.sh)
 terraform apply eks.tfplan
 aws eks update-kubeconfig --name dusttrack-dev --region ap-south-1
 ```
@@ -80,7 +84,7 @@ More users: create them in the Cognito console or with `aws cognito-idp admin-cr
 
 ### Enable the CI/CD pipeline
 
-In GitHub → Settings → Secrets and variables → Actions → **Variables** (no secrets needed):
+In GitHub → Settings → Secrets and variables → Actions → **Variables** → **Repository variables** (no secrets needed). They must be repository variables: the build and deploy jobs check `vars.AWS_DEPLOY_ROLE_ARN` / `vars.EKS_DEPLOY_ENABLED` in their `if:` before the `eks-dev` environment is loaded, so variables stored only on the environment make both jobs skip.
 
 | Variable | Value |
 | --- | --- |
@@ -91,6 +95,8 @@ In GitHub → Settings → Secrets and variables → Actions → **Variables** (
 | `EKS_DEPLOY_ENABLED` | `true` (set to `false` after `down.sh`) |
 
 Create the environment `eks-dev` (Settings → Environments); add a required reviewer if deployments should wait for approval. Every push to `dusttrack-eks-deployment` or `main` then runs test → scan → build/push `sha-<commit>` → rolling deploy → smoke test, and rolls back automatically on failure.
+
+What the pipeline may do in the cluster: its IAM role is mapped by an EKS access entry to the group `dusttrack-deployers`, which has the built-in `edit` ClusterRole bound **in namespace `dusttrack` only** (plus a Role for the External Secrets objects). It cannot change nodes, other namespaces, RBAC, or the namespace's ResourceQuota and LimitRange; those are created by Terraform (`modules/platform`). `tests/k8s/validate_manifests.py` fails if a manifest contains a kind the CI role cannot apply. Check it live with `kubectl apply --dry-run=server --as=ci --as-group=dusttrack-deployers -f rendered.yaml`.
 
 ## 5. Ollama initialisation on EKS
 
@@ -177,7 +183,7 @@ Deletes the app first (so the controllers remove the ALB, EBS volumes and EFS ac
 
 ## 11. Validation performed
 
-* **Offline, on every push (GitHub Actions):** unit tests of all three services, `terraform validate`, Checkov on Terraform and on the rendered manifests, kubeconform (strict), `tests/k8s/validate_manifests.py` (101 checks), Trivy, actionlint.
+* **Offline, on every push (GitHub Actions):** unit tests of all three services, `terraform validate`, Checkov on Terraform and on the rendered manifests, kubeconform (strict), `tests/k8s/validate_manifests.py` (103 checks), Trivy, actionlint.
 * **Live on EKS (2026-12-11):** Cognito sign-in for both roles, a photo assessed end to end by Ollama, rolling update / rollback / self-healing with **zero failed requests**, crash restart, HPA 2 → 5 → 2, CloudWatch alarms in `OK`, clean-up check after `terraform destroy`. Output in [docs/evidence/](evidence/).
-* Not yet run: the pipeline's build and deploy jobs (they need the repository variables, §5).
+* **CI/CD:** test, security and Terraform-check jobs pass on GitHub (2026-12-11). A server-side dry-run of the full deployment as the CI identity (`dusttrack-deployers`) accepted every object. The pipeline's build and deploy jobs run once the repository variables are set; see [evidence/05-cicd](evidence/05-cicd/README.md).
 

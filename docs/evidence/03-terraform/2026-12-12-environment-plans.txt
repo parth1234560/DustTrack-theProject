@@ -1,0 +1,52 @@
+# Environment parity and bootstrap: read-only Terraform plans, 2026-12-11 ~20:00 UTC (terraform 1.14.7, operator IAM user)
+# Nothing was applied. Personal values (alarm e-mail) redacted.
+
+## dev (deployed) - infra/eks with environments/dev/backend.hcl + environments/dev/terraform.tfvars
+$ terraform init -reconfigure -backend-config=../environments/dev/backend.hcl
+$ terraform plan -detailed-exitcode -var-file=../environments/dev/terraform.tfvars
+No changes. Your infrastructure matches the configuration.
+exit code 0 (= no changes); state entries: 210
+
+## prod (defined, NOT deployed) - separate state key and TF_DATA_DIR=.terraform-prod
+$ terraform init -reconfigure -backend-config=../environments/prod/backend.hcl
+$ terraform plan -lock=false -var-file=../environments/prod/terraform.tfvars
+Plan: 160 to add, 0 to change, 0 to destroy.
+NAT gateways planned (one per AZ): 3
+ECR repositories looked up instead of created:
+  module.ecr.data.aws_ecr_repository.existing["frontend"]: Read complete after 0s [id=dusttrack-frontend]
+  module.ecr.data.aws_ecr_repository.existing["backend"]: Read complete after 1s [id=dusttrack-backend]
+  module.ecr.data.aws_ecr_repository.existing["ai"]: Read complete after 1s [id=dusttrack-ai]
+Names planned (sample):
+  + name                                          = "dusttrack-prod-backend"
+  + name                          = "dusttrack-prod"
+  + name                          = "dusttrack-prod-audit"
+  + name                        = "dusttrack-prod-alarms"
+  + name                        = "dusttrack-prod-alb"
+  + name                       = "dusttrack-prod"
+  + name                   = "dusttrack-prod-efs"
+  + name                  = "dusttrack-prod-aws-lb-controller"
+State objects in the bucket after the prod plan (nothing written for prod):
+  dusttrack-eks/terraform.tfstate
+  dusttrack/terraform.tfstate
+
+## bootstrap (state bucket + Terraform execution role) - infra/bootstrap, local state
+$ terraform plan
+  # aws_iam_policy.terraform will be created
+  # aws_iam_role.terraform will be created
+  # aws_iam_role_policy_attachment.terraform will be created
+  # aws_s3_bucket.state will be imported
+  # aws_s3_bucket_lifecycle_configuration.state will be created
+  # aws_s3_bucket_ownership_controls.state will be imported
+  # aws_s3_bucket_policy.state will be created
+  # aws_s3_bucket_public_access_block.state will be imported
+  # aws_s3_bucket_server_side_encryption_configuration.state will be imported
+  # aws_s3_bucket_versioning.state will be imported
+Plan: 5 to import, 5 to add, 0 to change, 0 to destroy.
+
+## Finding during this audit: add-on version drift (fixed in code, nothing applied)
+About 30 minutes after the first "No changes" plan, the same code planned an in-place change:
+  ~ module.cluster.module.eks.aws_eks_addon.this["coredns"]  addon_version "v1.14.7-eksbuild.42" -> "v1.14.7-eksbuild.44"
+  Plan: 0 to add, 1 to change, 0 to destroy.
+Cause: the add-ons used "most_recent = true", so a new CoreDNS build published by AWS changed the plan without any code change.
+Fix: every add-on is pinned to the installed version (variable eks_addon_versions; values read with aws eks describe-addon).
+After the fix: terraform plan -detailed-exitcode -var-file=../environments/dev/terraform.tfvars -> "No changes", exit code 0.

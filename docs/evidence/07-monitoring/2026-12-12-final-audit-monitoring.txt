@@ -1,0 +1,102 @@
+DustTrack monitoring and self-healing check (read-only) - 2026-12-11T20:28:17Z - cluster dusttrack-dev
+
+== Log/metric agents (expect one path: CloudWatch Observability add-on = CloudWatch agent + Fluent Bit DaemonSets)
+NAMESPACE           NAME                                          DESIRED   READY
+amazon-cloudwatch   cloudwatch-agent                              2         2
+amazon-cloudwatch   cloudwatch-agent-windows                      0         0
+amazon-cloudwatch   cloudwatch-agent-windows-container-insights   0         0
+amazon-cloudwatch   dcgm-exporter                                 0         0
+amazon-cloudwatch   fluent-bit                                    2         2
+amazon-cloudwatch   fluent-bit-windows                            0         0
+amazon-cloudwatch   neuron-monitor                                0         0
+kube-system         aws-node                                      2         2
+kube-system         ebs-csi-node                                  2         2
+kube-system         ebs-csi-node-windows                          0         0
+kube-system         efs-csi-node                                  2         2
+kube-system         eks-pod-identity-agent                        2         2
+kube-system         kube-proxy                                    2         2
+
+== Any other log shippers? (fluentd / fluent-bit / otel outside amazon-cloudwatch)
+none
+
+== Nodes
+ip-10-40-16-58.ap-south-1.compute.internal Ready v1.36.7-eks-ea69a9e 10.40.16.58
+ip-10-40-5-92.ap-south-1.compute.internal Ready v1.36.7-eks-ea69a9e 10.40.5.92
+
+== Node and pod usage (metrics-server)
+NAME                                         CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+ip-10-40-16-58.ap-south-1.compute.internal   100m         5%       1504Mi          21%         
+ip-10-40-5-92.ap-south-1.compute.internal    126m         6%       1936Mi          27%         
+NAME                          CPU(cores)   MEMORY(bytes)   
+ai-service-77584ccbf8-jdsqp   3m           76Mi            
+ai-service-77584ccbf8-vzv5n   3m           76Mi            
+backend-89cb595f4-24v5s       3m           91Mi            
+frontend-5d99ffd6df-g7sll     1m           4Mi             
+frontend-5d99ffd6df-kgf45     1m           3Mi             
+ollama-5fc877b4b8-xtz89       8m           201Mi           
+
+== HPA
+NAME         REFERENCE               TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+ai-service   Deployment/ai-service   cpu: 4%/60%   2         4         2          161m
+frontend     Deployment/frontend     cpu: 2%/60%   2         6         2          161m
+
+== Workloads, replicas and update strategy
+NAME         READY   DESIRED   STRATEGY
+ai-service   2       2         RollingUpdate
+backend      1       1         Recreate
+frontend     2       2         RollingUpdate
+ollama       1       1         Recreate
+
+== Probes per container (startup / readiness / liveness)
+ai-service: startup=/health readiness=/ready liveness=/health
+backend: startup=/api/health readiness=/api/health liveness=/api/health
+frontend: startup= readiness=/healthz liveness=/healthz
+ollama: startup=/api/version readiness= liveness=/api/version
+
+== Pod restarts
+POD                           RESTARTS   NODE
+ai-service-77584ccbf8-jdsqp   1          ip-10-40-5-92.ap-south-1.compute.internal
+ai-service-77584ccbf8-vzv5n   0          ip-10-40-16-58.ap-south-1.compute.internal
+backend-89cb595f4-24v5s       0          ip-10-40-16-58.ap-south-1.compute.internal
+frontend-5d99ffd6df-g7sll     0          ip-10-40-5-92.ap-south-1.compute.internal
+frontend-5d99ffd6df-kgf45     0          ip-10-40-16-58.ap-south-1.compute.internal
+ollama-5fc877b4b8-xtz89       0          ip-10-40-5-92.ap-south-1.compute.internal
+
+== Recent Kubernetes events (warnings)
+No resources found in dusttrack namespace.
+
+== CloudWatch log groups (retention days, stored bytes)
+/aws/containerinsights/dusttrack-dev/application	7	0
+/aws/containerinsights/dusttrack-dev/dataplane	7	0
+/aws/containerinsights/dusttrack-dev/host	7	0
+/aws/containerinsights/dusttrack-dev/performance	7	0
+
+== Application log lines in the last hour (Container Insights application log group)
+{"time":"2026-12-11T19:28:37.301454536Z","stream":"stdout","_p":"F","log":"[GIN] 2026/12/11 - 19:28:37 | 200 | 27.216\u00b5s |       127.0.0.1 | HEAD     \"/\"","kubernetes":{"pod_name":"ollama-5fc877b4b8-xtz89","namespa
+None
+
+== Container Insights metrics, last hour (node CPU %, avg)
+2026-12-11T19:28:00+00:00	5.542233184119706
+2026-12-11T19:43:00+00:00	5.523683701937274
+2026-12-11T19:58:00+00:00	5.543941723107646
+2026-12-11T20:13:00+00:00	5.511269811537262
+
+== Alarms of the EKS platform (state, notification target)
+dusttrack-dev-ai-service-restarts	OK	arn:aws:sns:ap-south-1:862994312911:dusttrack-dev-alarms
+dusttrack-dev-backend-restarts	OK	arn:aws:sns:ap-south-1:862994312911:dusttrack-dev-alarms
+dusttrack-dev-failed-nodes	OK	arn:aws:sns:ap-south-1:862994312911:dusttrack-dev-alarms
+dusttrack-dev-frontend-restarts	OK	arn:aws:sns:ap-south-1:862994312911:dusttrack-dev-alarms
+dusttrack-dev-node-cpu-high	OK	arn:aws:sns:ap-south-1:862994312911:dusttrack-dev-alarms
+dusttrack-dev-node-memory-high	OK	arn:aws:sns:ap-south-1:862994312911:dusttrack-dev-alarms
+dusttrack-dev-ollama-not-running	OK	arn:aws:sns:ap-south-1:862994312911:dusttrack-dev-alarms
+dusttrack-dev-ollama-restarts	OK	arn:aws:sns:ap-south-1:862994312911:dusttrack-dev-alarms
+
+== SNS subscription (endpoint redacted)
+email	True
+
+== Dashboard
+dusttrack-dev
+
+== Public health check through the ALB
+/healthz -> 200
+/api/health -> 200

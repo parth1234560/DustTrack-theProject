@@ -1,0 +1,222 @@
+# Read-only AWS inventory of account 862994312911 (ap-south-1 + quick check of 3 other regions), 2026-12-11 ~19:50 UTC
+# Input to docs/RESOURCE_CLEANUP.md. Nothing was changed. Access key ids are shortened.
+
+== identity
+862994312911	arn:aws:iam::862994312911:user/parth-terraform
+== iam users
+user BedrockAPIKey-dy59
+AmazonBedrockLimitedAccess
+  mfa devices: 0
+user MantleApiKey-su97lawr
+AmazonBedrockLimitedAccess
+  mfa devices: 0
+user parth-terraform
+AdministratorAccess
+  key AKIA…V2SH Active	2026-10-08T21:01:35+00:00 lastused: 2026-12-11T19:35:00+00:00	sts	ap-south-1
+  mfa devices: 0
+== root account keys/mfa
+0	1
+== dusttrack roles
+dusttrack-dev-api-lambda-role
+dusttrack-dev-aws-lb-controller
+dusttrack-dev-cloudwatch-agent
+dusttrack-dev-cluster-20261211173312738000000002
+dusttrack-dev-ebs-csi
+dusttrack-dev-efs-csi
+dusttrack-dev-eventbridge-sfn-role
+dusttrack-dev-external-secrets
+dusttrack-dev-github-actions
+dusttrack-dev-sfn-role
+dusttrack-dev-workflow-lambda-role
+== state bucket
+Enabled
+AES256
+True	True	True	True
+
+
+TAGSET	Project	DustTrack
+TAGSET	Purpose	Terraform state
+TAGSET	ManagedBy	Terraform
+
+RULES	BucketOwnerEnforced
+== all s3 buckets
+dusttrack-dev-cloudtrail-862994312911	2026-12-11T17:33:18+00:00
+dusttrack-dev-frontend-parth-2026	2026-10-11T04:58:32+00:00
+dusttrack-dev-photos-parth-2026	2026-10-09T09:45:43+00:00
+dusttrack-terraform-state-parth-2026	2026-10-09T05:08:27+00:00
+== cloudformation stacks
+== lambda
+dusttrack-dev-update-cadence	python3.12	256	2026-10-11T14:48:14.000+0000
+dusttrack-dev-analyse-image	python3.12	256	2026-10-11T14:48:20.000+0000
+dusttrack-dev-validate-input	python3.12	256	2026-10-11T14:47:44.000+0000
+dusttrack-dev-api	python3.12	128	2026-10-11T18:09:23.000+0000
+dusttrack-dev-mark-failed	python3.12	256	2026-10-11T14:47:50.000+0000
+dusttrack-dev-publish-work-list	python3.12	256	2026-10-11T14:48:08.000+0000
+dusttrack-dev-fetch-weather	python3.12	256	2026-10-11T14:48:02.000+0000
+dusttrack-dev-score-segment	python3.12	256	2026-10-11T14:47:56.000+0000
+== dynamodb
+dusttrack-dev-cleaning-events	PAY_PER_REQUEST	2	357	False
+dusttrack-dev-image-hashes	PAY_PER_REQUEST	2	314	False
+dusttrack-dev-inspections	PAY_PER_REQUEST	10	6011	False
+dusttrack-dev-segments	PAY_PER_REQUEST	6	2396	False
+== apigw rest
+== apigw http
+dusttrack-dev-http-api	4e7bzdbb6g	HTTP	2026-10-09T08:19:41+00:00
+== cognito pools
+dusttrack-dev	ap-south-1_ZTIvW12WC	2026-12-11T23:03:13.114000+05:30
+dusttrack-dev-users	ap-south-1_e7NPcfGE0	2026-10-09T13:40:09.853000+05:30
+== alarms
+dusttrack-dev-ai-service-restarts	OK	1
+dusttrack-dev-analyse-image-errors	OK	0
+dusttrack-dev-api-4xx-errors	OK	0
+dusttrack-dev-api-5xx-errors	OK	0
+dusttrack-dev-api-errors	OK	0
+dusttrack-dev-backend-restarts	OK	1
+dusttrack-dev-failed-nodes	OK	1
+dusttrack-dev-fetch-weather-errors	OK	0
+dusttrack-dev-frontend-restarts	OK	1
+dusttrack-dev-mark-failed-errors	OK	0
+dusttrack-dev-node-cpu-high	OK	1
+dusttrack-dev-node-memory-high	OK	1
+dusttrack-dev-ollama-not-running	OK	1
+dusttrack-dev-ollama-restarts	OK	1
+dusttrack-dev-publish-work-list-errors	OK	0
+dusttrack-dev-score-segment-errors	OK	0
+dusttrack-dev-step-functions-failed	OK	0
+dusttrack-dev-update-cadence-errors	OK	0
+dusttrack-dev-validate-input-errors	OK	0
+== log groups
+/aws/containerinsights/dusttrack-dev/application	7	0
+/aws/containerinsights/dusttrack-dev/dataplane	7	0
+/aws/containerinsights/dusttrack-dev/host	7	0
+/aws/containerinsights/dusttrack-dev/performance	7	0
+/aws/eks/dusttrack-dev/cluster	7	0
+/aws/lambda/dusttrack-dev-analyse-image	14	0
+/aws/lambda/dusttrack-dev-api	14	0
+/aws/lambda/dusttrack-dev-fetch-weather	14	0
+/aws/lambda/dusttrack-dev-mark-failed	14	0
+/aws/lambda/dusttrack-dev-publish-work-list	14	0
+/aws/lambda/dusttrack-dev-score-segment	14	0
+/aws/lambda/dusttrack-dev-update-cadence	14	0
+/aws/lambda/dusttrack-dev-validate-input	14	0
+/aws/vpc-flow-log/vpc-07f210ed3892917c1	7	0
+aws-waf-logs-dusttrack-dev	7	0
+== secrets
+dusttrack/huggingface-token	2026-10-11T17:19:40.147000+05:30
+dusttrack/gemini-api-key	2026-10-11T18:31:10.238000+05:30
+dusttrack/dev/app	2026-12-11T23:03:33.056000+05:30
+== sns topics
+arn:aws:sns:ap-south-1:862994312911:dusttrack-dev-alarms
+== eks
+CLUSTERS	dusttrack-dev
+{
+    "v": "1.36",
+    "pub": true,
+    "priv": true,
+    "cidrs": [
+        "0.0.0.0/0"
+    ],
+    "logs": [
+        "api",
+        "audit",
+        "authenticator"
+    ],
+    "enc": [
+        "secrets"
+    ]
+}
+{
+    "types": [
+        "m7i-flex.large"
+    ],
+    "scaling": {
+        "minSize": 2,
+        "maxSize": 3,
+        "desiredSize": 2
+    },
+    "remote": null,
+    "disk": null,
+    "lt": {
+        "name": "general-20261211174212000200000025",
+        "version": "1",
+        "id": "lt-019b8e6e586ed56c1"
+    }
+}
+== SG rules open to world
+
+sg-05f7145ac35c53783	k8s-traffic-dusttrackdev-6e1591cc89	vpc-07f210ed3892917c1
+sg-09d5175226ae3635d	default	vpc-07f210ed3892917c1
+sg-0676afba9b95b3526	dusttrack-dev-efs	vpc-07f210ed3892917c1
+sg-0c8099ed2761e8507	eks-cluster-sg-dusttrack-dev-1859189281	vpc-07f210ed3892917c1
+sg-0ed12e1baf2f60c53	dusttrack-dev-cluster-20261211173327959600000013	vpc-07f210ed3892917c1
+sg-0c46d22ebe9f6d1b0	launch-wizard-1	vpc-00443939118cf8b88
+sg-05a929511e2948278	k8s-dusttrac-dusttrac-0ae918dd3b	vpc-07f210ed3892917c1
+sg-0e4c0fac1badce872	dusttrack-dev-node-20261211173327768000000012	vpc-07f210ed3892917c1
+sg-0f71900d5db4ad241	default	vpc-00443939118cf8b88
+== ec2 instances
+i-0ae676060f763dcce	m7i-flex.large	running	None	general
+i-00508ba8f0deffb46	m7i-flex.large	running	None	general
+== EIPs / NAT / LBs
+13.126.92.57	eipassoc-02b9153b0498a46da
+13.206.244.242	eipassoc-0e650b055fffecfbb
+15.252.192.115	eipassoc-078ec14eb966383c6
+nat-0cbfd34dd7bfbc988	subnet-055de1bf9fb9956a6
+dusttrack-dev-alb	internet-facing	active
+== volumes
+vol-080906636931a56bb	5	gp3	in-use	True
+vol-0fd5a7b681da1204f	50	gp3	in-use	True
+vol-03f3e344941558ce2	20	gp3	in-use	True
+vol-03dea85c59ef982a3	50	gp3	in-use	True
+== efs
+fs-037b0e4a25910cc2a	dusttrack-dev-uploads	True	118784
+== ecr
+dusttrack-ai	IMMUTABLE	True	AES256
+dusttrack-frontend	IMMUTABLE	True	AES256
+dusttrack-backend	IMMUTABLE	True	AES256
+== kms (customer)
+alias/dusttrack-dev-data
+alias/eks/dusttrack-dev
+== cloudtrail
+dusttrack-dev-audit	True	True	True
+== budgets
+dusttrack-dev-monthly	50.0
+== other regions quick check (ec2/eks/lambda)
+us-east-1 ec2=0 eks=0 lambda=0
+eu-west-1 ec2=0 eks=0 lambda=0
+ap-southeast-1 ec2=0 eks=0 lambda=0
+
+== Follow-up checks
+-- security group rules open to 0.0.0.0/0 or ::/0 (ingress)
+sg-05a929511e2948278	tcp	80	80
+sg-05a929511e2948278	tcp	443	443
+sg-0c46d22ebe9f6d1b0	tcp	22	22
+-- sg-05a929511e2948278 = k8s-dusttrac-dusttrac-0ae918dd3b	[k8s] Managed SecurityGroup for LoadBalancer
+-- sg-0c46d22ebe9f6d1b0 = launch-wizard-1	vpc-00443939118cf8b88; network interfaces using it: 0
+-- VPCs
+vpc-00443939118cf8b88	172.31.0.0/16	True
+vpc-07f210ed3892917c1	10.40.0.0/16	False
+-- public IPv4 (EIP) owners
+nat_gateway	Interface for NAT Gateway nat-0cbfd34dd7bfbc988
+interface	ELB app/dusttrack-dev-alb/0f11b9157af9b8fb
+interface	ELB app/dusttrack-dev-alb/0f11b9157af9b8fb
+-- Step Functions
+dusttrack-dev-photo-processing
+-- EventBridge rules
+AutoScalingManagedRule	ENABLED
+dusttrack-dev-photo-created	ENABLED
+-- legacy S3 buckets (object count, versioning)
+dusttrack-dev-frontend-parth-2026 objects=2 versions=2 versioning=None
+dusttrack-dev-photos-parth-2026 objects=7 versions=10 versioning=Enabled
+-- legacy Cognito pool ap-south-1_e7NPcfGE0: estimated users 2
+-- legacy Lambda last invocations (CloudWatch Invocations, last 30 days, sum)
+dusttrack-dev-api: None
+dusttrack-dev-analyse-image: None
+-- Terraform state objects
+dusttrack-eks/terraform.tfstate	2026-12-11T19:09:18+00:00
+dusttrack/terraform.tfstate	2026-10-11T18:09:31+00:00
+-- legacy state dusttrack/terraform.tfstate: 76 managed resource instances (types only, see docs/RESOURCE_CLEANUP.md)
+-- KMS keys pending deletion
+4f4883f4-9d4e-40d5-8c67-98668d84f930	CUSTOMER	PendingDeletion	2026-12-18T10:41:20.495000+05:30
+8be1247e-7ef9-4275-9de7-a68f62d8f6fd	CUSTOMER	Enabled	None
+b911eb0d-9666-4b5b-8a6b-2982bf35ea96	CUSTOMER	Enabled	None
+bfec6a3a-9f64-49f0-a813-04938824de6e	CUSTOMER	PendingDeletion	2026-12-18T10:52:15.846000+05:30

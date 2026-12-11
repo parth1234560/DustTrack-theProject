@@ -76,7 +76,7 @@ With `maxUnavailable: 0` the old pods keep serving while the new ones fail, so u
 ## 8. Cost alert (AWS Budget `dusttrack-dev-monthly`)
 
 1. Billing → Cost Explorer, filter by tag `Project=dusttrack`, group by service.
-2. Expected running cost ≈ USD 0.48/hour ([AWS_COST_ESTIMATE.md](AWS_COST_ESTIMATE.md)). Unexpected items: extra nodes (HPA/cluster
+2. Expected running cost ≈ USD 0.48/hour ([COST_ESTIMATE.md](COST_ESTIMATE.md)). Unexpected items: extra nodes (HPA/cluster
    size), NAT data (large downloads), CloudWatch log volume.
 3. If the demo is over: `scripts/eks/down.sh` (destroys everything and records a leftover check).
 
