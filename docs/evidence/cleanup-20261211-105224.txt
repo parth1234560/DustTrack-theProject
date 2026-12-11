@@ -1,0 +1,7 @@
+DustTrack clean-up check - 2026-12-11T05:22:24Z - account 862994312911 region ap-south-1
+--- EKS clusters
+--- Load balancers (k8s-*)
+--- EBS volumes from PVCs
+--- NAT gateways (available)
+--- Resources still tagged Project=dusttrack, UseCase=UC07
+arn:aws:kms:ap-south-1:862994312911:key/4f4883f4-9d4e-40d5-8c67-98668d84f930	arn:aws:ec2:ap-south-1:862994312911:vpc-flow-log/fl-022e2024b0ec7cb4a	arn:aws:ec2:ap-south-1:862994312911:security-group/sg-0f686a8d7fea2ecd7	arn:aws:ec2:ap-south-1:862994312911:natgateway/nat-015a6eb5f0e146225	arn:aws:kms:ap-south-1:862994312911:key/bfec6a3a-9f64-49f0-a813-04938824de6e	arn:aws:cognito-idp:ap-south-1:862994312911:userpool/ap-south-1_ZjqTHT90e	arn:aws:ec2:ap-south-1:862994312911:security-group-rule/sgr-039a402a918c605a9
