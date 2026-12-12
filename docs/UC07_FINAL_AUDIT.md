@@ -53,7 +53,7 @@ depend on the day and are kept separate.
 | B. AWS services | 12 | VERIFIED live: EKS, EC2, VPC, IAM/OIDC/IRSA, ECR, ALB, WAF, ACM, Cognito, EBS, EFS, KMS, Secrets Manager, CloudWatch, SNS, CloudTrail | `02-`, `14-live-redeployment/` | none | 11–12 |
 | C. IaC and automation | 10 | VERIFIED for dev (apply, no-change plan, destroy on first build); prod PLANNED only (160 to add); bootstrap and Terraform role PLANNED only | `03-terraform/`, `13-cleanup/`, `06-security/*-terraform-role-policy-validation.txt` | optional: apply bootstrap and switch to the role (approval) | 9–10 |
 | D. CI/CD and deployment strategy | 10 | VERIFIED: run 48939842573 green end to end (OIDC sign-in, build, Trivy, SBOM, immutable `sha-` tag, ECR push, rolling deploy, rollout wait, smoke test), E2E 23/23 afterwards; OIDC trust fixed for GitHub's id-pinned subjects. Rolling update and rollback VERIFIED by script; CI auto-rollback not exercised | `05-cicd/`, `09-`, `10-` | optional: show the CI auto-rollback with a deliberately failing commit | 9–10 |
-| E. Security and DevSecOps | 8 | VERIFIED: OIDC/IRSA, private nodes, NetworkPolicies, KMS, WAF, TLS, Secrets Manager, scanners incl. git-history scan. Open: admin IAM user without MFA, one long-lived access key, unused SSH-open SG in the default VPC | [SECURITY.md](SECURITY.md), `06-security/` | enable MFA; rotate key; delete `launch-wizard-1` (approval) | 6–7 |
+| E. Security and DevSecOps | 8 | VERIFIED: OIDC/IRSA, private nodes, NetworkPolicies, KMS, WAF, TLS, Secrets Manager, scanners incl. git-history scan. MFA enabled on the Terraform IAM user (2026-12-12). Open: that user still has AdministratorAccess and one long-lived access key; unused SSH-open SG in the default VPC | [SECURITY.md](SECURITY.md), `06-security/` | rotate key after the exam; delete `launch-wizard-1` (approval) | 6–7 |
 | F. Monitoring, logging, reliability | 7 | VERIFIED: dashboard, 8 alarms with SNS delivery test, probes, pod/container self-healing. NOT VERIFIED: node failure. Single-replica backend/Ollama documented | [MONITORING_RUNBOOK.md](MONITORING_RUNBOOK.md), `07-`, `11-` | none required | 6–7 |
 | G. Cost and hygiene | 3 | PARTIALLY VERIFIED: estimate from Price List API, budgets, tags, cleanup tested. AWS Pricing Calculator estimate **not created**. Legacy prototype still deployed (small cost) | [COST_ESTIMATE.md](COST_ESTIMATE.md), [RESOURCE_CLEANUP.md](RESOURCE_CLEANUP.md) | create the calculator estimate and save its link; decide on legacy deletion | 2–3 |
 | H. Documentation and version control | 5 | VERIFIED: README, 20+ docs, evidence index, conventional commits. PR into `main` prepared, not merged | `docs/`, git log | review and merge the PR (resolve divergence with `main`) | 4–5 |
@@ -69,13 +69,16 @@ Present: listed in [evidence/README.md](evidence/README.md) (folders 01–14).
 Missing:
 
 * An AWS Pricing Calculator link (G).
-* Screenshots: CloudWatch dashboard, an alarm e-mail, the Actions run graph (F, D). Optional; the text evidence covers the facts.
+* Screenshot of an alarm e-mail (F). Optional; the SNS delivery test is in `07-monitoring/`.
+
+Screenshots added 2026-12-12: [CloudWatch dashboard](screenshots/07-cloudwatch-dashboard.png) (8 alarms OK, 0 restarts) and the
+[green Actions run](screenshots/08-github-actions-run.png) (F, D).
 
 ## 5. Security findings
 
 | # | Finding | Risk | Status |
 | --- | --- | --- | --- |
-| S1 | IAM user `parth-terraform` has AdministratorAccess and no MFA | account takeover if the key leaks | open: enable MFA (manual); bootstrap role defined to replace admin use |
+| S1 | IAM user `parth-terraform` has AdministratorAccess | account takeover if the key leaks | partly fixed: MFA enabled 2026-12-12 (console); bootstrap role defined to replace admin use |
 | S2 | One long-lived access key (in use) | leak risk | open: rotate with the safe procedure in [SECURITY.md](SECURITY.md); never deactivate before the new key works |
 | S3 | `launch-wizard-1` security group, SSH from 0.0.0.0/0, unattached, default VPC | none today; risky if reused | open: delete after approval |
 | S4 | EKS public endpoint open to 0.0.0.0/0 (IAM-authenticated) | brute force not possible without credentials; wider surface | accepted: GitHub-hosted runners have no fixed IPs |
@@ -103,7 +106,7 @@ Missing:
 | --- | --- | --- | --- |
 | 1 | ~~Repository variables + one real pipeline deploy~~ done 2026-12-12 (run 48939842573) | – | D |
 | 2 | Create the AWS Pricing Calculator estimate from [COST_ESTIMATE.md §A](COST_ESTIMATE.md) and paste the link | you | G |
-| 3 | Enable MFA on `parth-terraform` | you | E |
+| 3 | ~~Enable MFA on `parth-terraform`~~ done 2026-12-12 | – | E |
 | 4 | Rehearse [ESE_DEMO_GUIDE.md](ESE_DEMO_GUIDE.md) twice | you | I |
 | 5 | Approve deleting `launch-wizard-1` | you | E |
 | 6 | Optional: apply `infra/bootstrap`, switch to the role, rotate the key | you + Claude | C, E |

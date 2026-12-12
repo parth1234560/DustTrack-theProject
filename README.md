@@ -13,6 +13,8 @@ Built for the UC07 brief *Microservice Deployment on Amazon EKS*: everything fro
 | Inspector | Supervisor |
 | --- | --- |
 | ![Inspector view](docs/screenshots/02-inspector-result.png) | ![Supervisor dashboard](docs/screenshots/04-supervisor-dashboard.png) |
+| **CloudWatch dashboard (8 alarms OK)** | **CI/CD run: test → build → deploy to EKS** |
+| ![CloudWatch dashboard](docs/screenshots/07-cloudwatch-dashboard.png) | ![GitHub Actions run](docs/screenshots/08-github-actions-run.png) |
 
 ---
 

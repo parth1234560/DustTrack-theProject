@@ -40,6 +40,7 @@ application passed the end-to-end test afterwards (23/23).
 | File | Contents |
 | --- | --- |
 | [2026-12-12-oidc-fix-and-ci-deploy.txt](2026-12-12-oidc-fix-and-ci-deploy.txt) | CloudTrail denied → succeeded, trust policy after the fix, every job and deploy step, image digests and ECR scan results, cluster and ALB state after the deploy |
+| [08-github-actions-run.png](../../screenshots/08-github-actions-run.png) | screenshot of the run: every job green, re-run on `33e87f2`, 3m 51s, 3 artifacts (SBOMs) |
 | [2026-12-12-post-deploy-e2e.txt](2026-12-12-post-deploy-e2e.txt) | Cognito sign-in, bad-credential/token rejection, roles, upload → AI assessment → review (23/23 PASS) |
 
 Images deployed by CI (immutable tag `sha-33e87f2`):

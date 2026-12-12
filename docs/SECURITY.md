@@ -59,7 +59,7 @@ Facts (read-only checks):
 
 | Item | Value |
 | --- | --- |
-| User | `parth-terraform`, policy `AdministratorAccess`, **no MFA device** |
+| User | `parth-terraform`, policy `AdministratorAccess`, **MFA device enabled 2026-12-12** (protects console sign-in; the access key below is still a long-lived credential) |
 | Access keys | **one**, `AKIA…V2SH`, Active, created 2026-10-08, **last used 2026-12-11 19:35 UTC (sts, ap-south-1)**: it is the key every Terraform, AWS CLI and kubectl command on this laptop uses today |
 | Where it is configured | the local AWS CLI profile on the operator's laptop (`~/.aws/credentials`); not in the repository, not in GitHub (CI uses OIDC) |
 | Earlier exposure | a downloaded access-key CSV existed on the laptop and was deleted; it was never committed (history scan) |
@@ -67,7 +67,7 @@ Facts (read-only checks):
 **Do not deactivate this key now**: it is in use, and deactivating it would stop Terraform, kubectl (the EKS token is signed with it)
 and the clean-up. Safe rotation, when convenient (for example right after the exam):
 
-1. Enable MFA on `parth-terraform` (console → IAM → Users → Security credentials → Assign MFA).
+1. ~~Enable MFA on `parth-terraform`~~ done 2026-12-12 (verified with `aws iam list-mfa-devices`).
 2. Create a **second** access key (a user can have two), configure it locally (`aws configure`), and check: `aws sts get-caller-identity`,
    `kubectl get nodes`, `terraform -chdir=infra/eks plan -var-file=../environments/dev/terraform.tfvars` (must say *No changes*).
 3. Deactivate the old key: `aws iam update-access-key --user-name parth-terraform --access-key-id <old-id> --status Inactive`.
@@ -131,7 +131,7 @@ The ACM certificate is self-signed (no domain), so browsers warn; traffic is sti
 | Item | Owner action |
 | --- | --- |
 | Terraform still runs with AdministratorAccess | apply `infra/bootstrap`, switch to the role, then reduce the user (§4) |
-| No MFA on the Terraform user | enable it, then `require_mfa = true` in `infra/bootstrap` |
+| MFA on the Terraform user | **done 2026-12-12**; when switching to the bootstrap role, set `require_mfa = true` |
 | Access key rotation | §4 procedure, after the exam |
 | `launch-wizard-1` SSH 0.0.0.0/0 (unattached) | delete |
 | Old prototype secrets `dusttrack/huggingface-token`, `dusttrack/gemini-api-key` | revoke at the providers, then delete ([RESOURCE_CLEANUP.md §4](RESOURCE_CLEANUP.md)) |
