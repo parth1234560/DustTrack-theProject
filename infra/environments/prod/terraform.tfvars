@@ -19,6 +19,8 @@ node_disk_size_gb   = 50
 create_ecr_repositories     = false # reuse dev's repositories: promote the same scanned image digests
 create_github_oidc_provider = false # the provider created by dev is account-wide
 github_repository           = "parth1234560/DustTrack-theProject"
+github_owner_id             = "71459513" # public ids: GitHub puts them in the OIDC subject
+github_repository_id        = "1410885009"
 github_branches             = ["main"]
 github_environments         = ["eks-prod"] # add required reviewers to this GitHub environment
 

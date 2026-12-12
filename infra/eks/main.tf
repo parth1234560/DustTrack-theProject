@@ -59,6 +59,8 @@ module "cicd" {
   region               = var.region
   cluster_name         = local.cluster_name
   github_repository    = var.github_repository
+  github_owner_id      = var.github_owner_id
+  github_repository_id = var.github_repository_id
   github_branches      = var.github_branches
   github_environments  = var.github_environments
   create_oidc_provider = var.create_github_oidc_provider

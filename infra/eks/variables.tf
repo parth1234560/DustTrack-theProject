@@ -172,6 +172,26 @@ variable "github_repository" {
   default     = "parth1234560/DustTrack-theProject"
 }
 
+variable "github_owner_id" {
+  description = "Numeric GitHub owner id, used in the immutable OIDC subject repo:<owner>@<id>/<repo>@<id> (public, from the GitHub API)"
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[0-9]*$", var.github_owner_id))
+    error_message = "github_owner_id must be numeric or empty."
+  }
+}
+
+variable "github_repository_id" {
+  description = "Numeric GitHub repository id, used in the immutable OIDC subject (public, from the GitHub API)"
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[0-9]*$", var.github_repository_id))
+    error_message = "github_repository_id must be numeric or empty."
+  }
+}
+
 variable "github_branches" {
   description = "Branches whose workflows may push images and deploy"
   type        = list(string)

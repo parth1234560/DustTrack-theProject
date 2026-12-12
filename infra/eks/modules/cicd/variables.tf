@@ -18,6 +18,18 @@ variable "github_repository" {
   type = string
 }
 
+variable "github_owner_id" {
+  description = "Numeric id of the repository owner (immutable OIDC subject); empty = name-only subjects"
+  type        = string
+  default     = ""
+}
+
+variable "github_repository_id" {
+  description = "Numeric id of the repository (immutable OIDC subject); empty = name-only subjects"
+  type        = string
+  default     = ""
+}
+
 variable "github_branches" {
   type = list(string)
 }

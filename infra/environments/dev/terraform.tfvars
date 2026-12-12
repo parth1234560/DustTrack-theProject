@@ -20,6 +20,8 @@ node_disk_size_gb   = 50
 create_ecr_repositories     = true # ECR is account-wide; dev owns the repositories
 create_github_oidc_provider = true # one GitHub OIDC provider per account; dev owns it
 github_repository           = "parth1234560/DustTrack-theProject"
+github_owner_id             = "71459513" # public ids: GitHub puts them in the OIDC subject
+github_repository_id        = "1410885009"
 github_branches             = ["dusttrack-eks-deployment", "main"]
 github_environments         = ["eks-dev"]
 

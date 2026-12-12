@@ -10,10 +10,20 @@ locals {
   # Subjects GitHub puts in the OIDC token:
   #   build jobs (no environment)  -> repo:<owner>/<repo>:ref:refs/heads/<branch>
   #   deploy/rollback jobs          -> repo:<owner>/<repo>:environment:<environment>
+  # GitHub now issues subjects with immutable ids for this repository (seen in
+  # CloudTrail, 2026-12-12):  repo:<owner>@<owner_id>/<repo>@<repo_id>:...
+  # When both ids are set, ONLY these id-pinned subjects are trusted: they stay bound
+  # to this exact repository even if its name is later re-registered by someone else.
+  # Without ids the name-only form is used.
   # Pull requests (repo:...:pull_request) and other branches are NOT trusted.
+  repo_owner = split("/", var.github_repository)[0]
+  repo_name  = split("/", var.github_repository)[1]
+  subject_repo = (var.github_owner_id != "" && var.github_repository_id != ""
+    ? "${local.repo_owner}@${var.github_owner_id}/${local.repo_name}@${var.github_repository_id}"
+  : var.github_repository)
   allowed_subject = concat(
-    [for b in var.github_branches : "repo:${var.github_repository}:ref:refs/heads/${b}"],
-    [for e in var.github_environments : "repo:${var.github_repository}:environment:${e}"],
+    [for b in var.github_branches : "repo:${local.subject_repo}:ref:refs/heads/${b}"],
+    [for e in var.github_environments : "repo:${local.subject_repo}:environment:${e}"],
   )
 }
 
