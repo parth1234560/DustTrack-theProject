@@ -42,7 +42,7 @@ depend on the day and are kept separate.
 | Self-healing | probes, ReplicaSet replacement, container restart | VERIFIED (pod, container); NOT VERIFIED (node loss) | `11-self-healing/` |
 | Monitoring and logging | Container Insights, dashboard, alarms | VERIFIED | `07-monitoring/` |
 | IaC | Terraform, 13 modules, remote state | VERIFIED (dev) | `03-terraform/` |
-| CI/CD | GitHub Actions: test, scan, build, push, deploy, smoke test, auto-rollback | PARTIALLY VERIFIED: test, Terraform and security jobs pass in CI; build and deploy jobs have not run in CI yet | `05-cicd/` |
+| CI/CD | GitHub Actions: test, scan, build, push, deploy, smoke test, auto-rollback | VERIFIED: full run green on GitHub (build, Trivy, push, rolling deploy, smoke test); automatic rollback not exercised in CI | `05-cicd/` |
 | Cleanup | `down.sh` with a leftover check | VERIFIED on the first cluster | `13-cleanup/` |
 
 ## 3. Rubric scorecard
@@ -52,15 +52,15 @@ depend on the day and are kept separate.
 | A. Problem and architecture | 8 | VERIFIED: diagram (png + Mermaid), request/upload flows, EKS vs EC2, Well-Architected, 20 design decisions with trade-offs | [ARCHITECTURE.md](ARCHITECTURE.md), [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md) | none | 7–8 |
 | B. AWS services | 12 | VERIFIED live: EKS, EC2, VPC, IAM/OIDC/IRSA, ECR, ALB, WAF, ACM, Cognito, EBS, EFS, KMS, Secrets Manager, CloudWatch, SNS, CloudTrail | `02-`, `14-live-redeployment/` | none | 11–12 |
 | C. IaC and automation | 10 | VERIFIED for dev (apply, no-change plan, destroy on first build); prod PLANNED only (160 to add); bootstrap and Terraform role PLANNED only | `03-terraform/`, `13-cleanup/`, `06-security/*-terraform-role-policy-validation.txt` | optional: apply bootstrap and switch to the role (approval) | 9–10 |
-| D. CI/CD and deployment strategy | 10 | PARTIALLY VERIFIED: pipeline test/Terraform/security jobs pass; build + deploy jobs **skipped** (repository variables not visible to the workflow); rolling update and rollback VERIFIED by script | `05-cicd/`, `09-`, `10-` | set repository variables, run one real pipeline deploy (approval) | 7–9 now; 9–10 after a green deploy run |
+| D. CI/CD and deployment strategy | 10 | VERIFIED: run 48939842573 green end to end (OIDC sign-in, build, Trivy, SBOM, immutable `sha-` tag, ECR push, rolling deploy, rollout wait, smoke test), E2E 23/23 afterwards; OIDC trust fixed for GitHub's id-pinned subjects. Rolling update and rollback VERIFIED by script; CI auto-rollback not exercised | `05-cicd/`, `09-`, `10-` | optional: show the CI auto-rollback with a deliberately failing commit | 9–10 |
 | E. Security and DevSecOps | 8 | VERIFIED: OIDC/IRSA, private nodes, NetworkPolicies, KMS, WAF, TLS, Secrets Manager, scanners incl. git-history scan. Open: admin IAM user without MFA, one long-lived access key, unused SSH-open SG in the default VPC | [SECURITY.md](SECURITY.md), `06-security/` | enable MFA; rotate key; delete `launch-wizard-1` (approval) | 6–7 |
 | F. Monitoring, logging, reliability | 7 | VERIFIED: dashboard, 8 alarms with SNS delivery test, probes, pod/container self-healing. NOT VERIFIED: node failure. Single-replica backend/Ollama documented | [MONITORING_RUNBOOK.md](MONITORING_RUNBOOK.md), `07-`, `11-` | none required | 6–7 |
 | G. Cost and hygiene | 3 | PARTIALLY VERIFIED: estimate from Price List API, budgets, tags, cleanup tested. AWS Pricing Calculator estimate **not created**. Legacy prototype still deployed (small cost) | [COST_ESTIMATE.md](COST_ESTIMATE.md), [RESOURCE_CLEANUP.md](RESOURCE_CLEANUP.md) | create the calculator estimate and save its link; decide on legacy deletion | 2–3 |
 | H. Documentation and version control | 5 | VERIFIED: README, 20+ docs, evidence index, conventional commits. PR into `main` prepared, not merged | `docs/`, git log | review and merge the PR (resolve divergence with `main`) | 4–5 |
-| **Implementation subtotal** | **63** | | | | **52–61** |
-| I. Demonstration and viva | 7 | depends on the day; script and 58 answered questions ready | [ESE_DEMO_GUIDE.md](ESE_DEMO_GUIDE.md), [VIVA_QUESTIONS.md](VIVA_QUESTIONS.md) | rehearse twice with a timer | not estimated |
+| **Implementation subtotal** | **63** | | | | **54–62** |
+| I. Demonstration and viva | 7 | depends on the day; script and 59 answered questions ready | [ESE_DEMO_GUIDE.md](ESE_DEMO_GUIDE.md), [VIVA_QUESTIONS.md](VIVA_QUESTIONS.md) | rehearse twice with a timer | not estimated |
 
-70/70 is not guaranteed. The largest recoverable gap is criterion D: a real green deploy run from GitHub Actions.
+70/70 is not guaranteed. The remaining recoverable gaps are small: the Pricing Calculator link (G) and the open account-security items (E).
 
 ## 4. Evidence: present and missing
 
@@ -68,7 +68,6 @@ Present: listed in [evidence/README.md](evidence/README.md) (folders 01–14).
 
 Missing:
 
-* A GitHub Actions run where build and deploy succeed (D).
 * An AWS Pricing Calculator link (G).
 * Screenshots: CloudWatch dashboard, an alarm e-mail, the Actions run graph (F, D). Optional; the text evidence covers the facts.
 
@@ -102,7 +101,7 @@ Missing:
 
 | Priority | Action | Who | Criterion |
 | --- | --- | --- | --- |
-| 1 | Set the 5 repository variables (Settings → Secrets and variables → Actions → **Variables**), then approve one pipeline run that deploys | you | D |
+| 1 | ~~Repository variables + one real pipeline deploy~~ done 2026-12-12 (run 48939842573) | – | D |
 | 2 | Create the AWS Pricing Calculator estimate from [COST_ESTIMATE.md §A](COST_ESTIMATE.md) and paste the link | you | G |
 | 3 | Enable MFA on `parth-terraform` | you | E |
 | 4 | Rehearse [ESE_DEMO_GUIDE.md](ESE_DEMO_GUIDE.md) twice | you | I |

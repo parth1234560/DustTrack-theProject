@@ -176,17 +176,19 @@ flowchart LR
 | **Rolling deploy** | Logs in to AWS with **OIDC** (no stored keys), renders and applies the manifests, waits for every rollout, smoke-tests `/healthz` and `/api/health` through the ALB | rollout or smoke test fails → **automatic `kubectl rollout undo`** |
 
 **Least privilege:** the pipeline's AWS role can only push to the 3 ECR repositories and describe the cluster; inside Kubernetes it has
-the `edit` role in namespace `dusttrack` only. Its trust policy accepts only this repository, the branches `dusttrack-eks-deployment`
-and `main`, and the `eks-dev` environment.
+the `edit` role in namespace `dusttrack` only. Its trust policy accepts only this repository (pinned by its numeric ids), the branches
+`dusttrack-eks-deployment` and `main`, and the `eks-dev` environment.
 
 **One-time setup** (GitHub → Settings → Secrets and variables → Actions → **Variables** → *Repository variables*):
 `AWS_DEPLOY_ROLE_ARN`, `EKS_CLUSTER_NAME`, `ACM_CERTIFICATE_ARN`, `WAF_ACL_ARN` (values from `terraform -chdir=infra/eks output`) and
 `EKS_DEPLOY_ENABLED=true`, plus an environment named `eks-dev`. Without these variables the test and scan jobs still run, and build
 and deploy are skipped.
 
-**Status (2026-12-11):** test, security and Terraform-check jobs pass on GitHub. Before the first pipeline deploy, a server-side
-dry-run of the full deployment as the pipeline's own Kubernetes identity was accepted for every object. The first pipeline deploy is
-recorded in [docs/evidence/05-cicd/](docs/evidence/05-cicd/README.md) once it runs.
+**Status (2026-12-12):** the full pipeline ran green on GitHub: test, Terraform, security, build + Trivy + SBOM + ECR push for 3 images,
+rolling deploy, rollout wait and smoke test ([run 48939842573](https://github.com/parth1234560/DustTrack-theProject/actions/runs/48939842573));
+the live app then passed the end-to-end test (23/23). The first attempt had failed at the AWS sign-in because GitHub now puts owner
+and repository ids in the OIDC subject; the role's trust was updated to those id-pinned subjects
+([evidence](docs/evidence/05-cicd/README.md)).
 
 ## Run it locally (no AWS needed)
 
@@ -288,7 +290,7 @@ docs/          guides, decisions, UC07 submission, recorded evidence
 | [COST_ESTIMATE.md](docs/COST_ESTIMATE.md) · [RESOURCE_CLEANUP.md](docs/RESOURCE_CLEANUP.md) | Pricing Calculator inputs and cost model; cleanup plan and legacy-resource inventory |
 | [SECURITY.md](docs/SECURITY.md) · [CICD.md](docs/CICD.md) | Security controls and open items; pipeline steps, safeguards, setup, branching |
 | [DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md) | Platform decisions P1–P20 (EKS, networking, IaC, CI/CD, security, cost) with trade-offs |
-| [VIVA_QUESTIONS.md](docs/VIVA_QUESTIONS.md) · [evidence/](docs/evidence/README.md) | 58 viva questions with answers; recorded evidence by rubric criterion |
+| [VIVA_QUESTIONS.md](docs/VIVA_QUESTIONS.md) · [evidence/](docs/evidence/README.md) | 59 viva questions with answers; recorded evidence by rubric criterion |
 | [EKS_DEPLOYMENT.md](docs/EKS_DEPLOYMENT.md) | Step-by-step AWS deployment and CI/CD setup |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [architecture.png](docs/architecture.png) | AWS architecture, request flow, EKS vs EC2, Well-Architected, HA limits; services, data model |
 | [DEVELOPMENT_DECISIONS.md](docs/DEVELOPMENT_DECISIONS.md) | Every decision with alternatives and reasons (D1–D20) |

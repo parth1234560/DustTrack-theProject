@@ -27,7 +27,7 @@ cluster ([LIVE_DEPLOYMENT_REPORT.md](LIVE_DEPLOYMENT_REPORT.md)):
 | Image scanning (E) | ✅ after fixes: Trivy 0 fixable HIGH/CRITICAL (base-image upgrades, pip removed from runtime images); ECR scan lists 5 unfixable Debian HIGH per Python image |
 | NetworkPolicies (E) | ✅ 3 allowed paths connect, 5 denied paths blocked |
 | Repeatable create (C) | ✅ 152 created in 13 min; `terraform plan` afterwards: no changes |
-| CI/CD deploy job against the live cluster (D) | 🟡 **new finding fixed:** the CI role could not apply the ResourceQuota/LimitRange (now Terraform-owned; dry-run as the CI identity accepts every object). Test and scan jobs green on GitHub; the deploy run still needs the repository variables (manual) |
+| CI/CD deploy job against the live cluster (D) | 🟡 **new finding fixed:** the CI role could not apply the ResourceQuota/LimitRange (now Terraform-owned; dry-run as the CI identity accepts every object). Test and scan jobs green on GitHub. **2026-12-12: ✅ full pipeline deploy green** (run 48939842573) after fixing the OIDC trust (GitHub id-pinned subjects) |
 
 ## Mandatory UC07 tasks
 

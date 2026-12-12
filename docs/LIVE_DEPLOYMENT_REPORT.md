@@ -100,7 +100,7 @@ reported as 66/68 rather than as zero downtime.
 | KMS: EKS secrets, Secrets Manager, EFS, CloudTrail; key rotation | **verified** (read back from AWS) | [aws-security-checks](evidence/06-security/2026-12-11-aws-security-checks.txt) |
 | EBS encryption (node volumes; gp3 StorageClass `encrypted: "true"`) | **verified** | same file |
 | Nodes private, IMDSv2 required | **verified** | same file |
-| GitHub OIDC role: trust limited to the repository, 2 branches and environment `eks-dev`; ECR push + `eks:DescribeCluster` only | **verified (configuration)**; a CI run against this cluster needs the GitHub variables (§7) | same file |
+| GitHub OIDC role: trust limited to the repository, 2 branches and environment `eks-dev`; ECR push + `eks:DescribeCluster` only | **verified**: pipeline run 48939842573 built, pushed and deployed to this cluster on 2026-12-12 (after the trust fix, problem 8) | same file |
 | IRSA roles (LB controller, External Secrets, EBS/EFS CSI, CloudWatch) | **verified** (controllers working; ExternalSecret synced) | §1 |
 | WAF (4 rules) on the ALB | **verified** (association and rules); blocking not load-tested | [alb-target-health](evidence/02-aws-infrastructure/2026-12-11-redeploy-alb-target-health.txt), aws-security-checks |
 | TLS 1.2/1.3 at the ALB, HTTP → HTTPS | **verified** (listener policy); self-signed certificate | §1 |
@@ -118,7 +118,8 @@ reported as 66/68 rather than as zero downtime.
 | 4 | **Alarm e-mails never delivered** (also on the first build) | SNS topic encrypted with the AWS-managed `alias/aws/sns` key, which CloudWatch alarms cannot use: *"CloudWatch Alarms does not have authorization to access the SNS topic encryption key"* | topic uses the customer-managed key; key policy grants `cloudwatch.amazonaws.com` (same account) Decrypt/GenerateDataKey; apply 0 / 2 / 0 | SNS delivered 2, failed 0 |
 | 5 | Evidence files of the first build were overwritten by the redeploy run (same date in the file name) | file name had only the date | originals restored from git (byte-identical) as `*-first-build-*`; scripts now put the time in the file name | git shows pure renames |
 | 6 | The CI/CD deploy job would have been rejected by Kubernetes | the CI group `dusttrack-deployers` has `edit` in the namespace, which may not modify ResourceQuota/LimitRange, but both were in `k8s/guardrails.yaml` (`kubectl auth can-i` → *no*) | moved both into Terraform (`modules/platform`) and adopted the live objects with an `import` block: plan *2 to import, 0 to add, 0 to change, 0 to destroy*; validator now checks that every manifest kind is CI-applicable | `terraform plan` = no changes; `kubectl apply --dry-run=server` of all 34 objects as the CI group accepted |
-| 7 | Build and deploy jobs skipped on GitHub | variables set on the `eks-dev` environment only; a job's `if:` is evaluated before its environment is loaded | set them as repository variables | test + security jobs green; deploy pending the variables |
+| 7 | Build and deploy jobs skipped on GitHub | variables set on the `eks-dev` environment only; a job's `if:` is evaluated before its environment is loaded | set them as repository variables | the build jobs then ran (and hit problem 8) |
+| 8 | Build jobs failed: `AssumeRoleWithWebIdentity` denied | GitHub now puts owner and repository ids in the OIDC subject (`repo:owner@id/repo@id:...`, read from CloudTrail); the role trusted only `repo:owner/repo:...` | Terraform: trust only the id-pinned subjects (1 changed, 0 added, 0 destroyed; role not replaced) | re-run fully green, images `sha-33e87f2` live, E2E 23/23 |
 
 ## 7. Steps that remain manual
 
@@ -160,5 +161,5 @@ scripts/eks/down.sh                                # destroy everything + leftov
 * Backend is a single replica (SQLite on a RWO EBS volume); Ollama is a single replica.
 * Self-signed certificate (no domain), so browsers show a warning.
 * Backend/AI images carry 5 HIGH Debian findings with no fix available yet (util-linux, perl).
-* The CI/CD deploy job has not run against this cluster yet (needs the GitHub repository variables above). Its permissions were verified with a server-side dry-run as the CI identity.
+* The CI/CD pipeline has deployed to this cluster (run 48939842573, 2026-12-12); its automatic-rollback path has not been exercised in CI (verified by hand only).
 * The model gives a visual assessment only; it does not measure PM2.5/PM10.

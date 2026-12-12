@@ -73,14 +73,20 @@ Without the variables, `test`, `terraform` and `security` still run and `build`/
 | --- | --- | --- |
 | Test + security jobs green on GitHub | **VERIFIED** (runs 48856013687, 48858789236) | [evidence/05-cicd](evidence/05-cicd/README.md) |
 | Terraform checks (Infrastructure workflow) green on GitHub | **VERIFIED** (run 48858789103) | same |
-| New `terraform` job and gitleaks step | **VERIFIED locally** (actionlint clean; the exact gitleaks command → no leaks; `fmt`/`validate` pass); not yet run on GitHub | this change |
+| New `terraform` job and gitleaks step | **VERIFIED** on GitHub (run 48939842573) | [evidence/05-cicd](evidence/05-cicd/README.md) |
 | CI role can apply every manifest | **VERIFIED** (server-side dry-run as the CI identity: 34/34 objects accepted) | [evidence/05-cicd](evidence/05-cicd/README.md) |
-| Build → ECR push → deploy → smoke test, triggered by a commit | **NOT VERIFIED**: needs the repository variables and your approval for a real deployment | to record in `evidence/05-cicd/` |
-| Automatic rollback in CI | **NOT VERIFIED in CI**; the same `kubectl rollout undo` was recorded by hand ([10-rollback](evidence/10-rollback/2026-12-11-redeploy-failed-deploy-rollback.txt)) | |
+| Build → ECR push → deploy → smoke test, triggered by a commit | **VERIFIED** 2026-12-12: run [48939842573](https://github.com/parth1234560/DustTrack-theProject/actions/runs/48939842573) (commit `33e87f2`), every job green; images `sha-33e87f2` live; E2E 23/23 afterwards | [evidence/05-cicd](evidence/05-cicd/README.md) |
+| Automatic rollback in CI | **NOT VERIFIED in CI** (the deploy succeeded, so the step was skipped); the same `kubectl rollout undo` was recorded by hand ([10-rollback](evidence/10-rollback/2026-12-11-redeploy-failed-deploy-rollback.txt)) | |
 
-**To complete it (after approval):** set the variables, merge the pull request into `dusttrack-eks-deployment` (or push an app commit),
-watch the run, then save the run URL, the job summary (image digests, deployment report) and `kubectl rollout history` in
-`docs/evidence/05-cicd/`. To demonstrate the automatic rollback, push a commit whose smoke test fails (for example a frontend that
+**First deploy and the OIDC fix.** The first run with the variables failed at the AWS sign-in: GitHub now puts the owner and repository
+ids in the OIDC subject (`repo:parth1234560@71459513/DustTrack-theProject@1410885009:...`), and the role trusted only the name form.
+The trust policy now accepts only the id-pinned subjects (Terraform, `modules/cicd`; *1 changed, 0 added, 0 destroyed*); the re-run
+deployed successfully. Details: [evidence/05-cicd](evidence/05-cicd/README.md).
+
+**Triggers.** Pushes that change only `infra/**`, `docs/**` or `*.md` do not start this pipeline. To redeploy without an app change:
+Actions → CI/CD → **Run workflow** → branch `dusttrack-eks-deployment` (or *Re-run all jobs* on an earlier run).
+
+To demonstrate the automatic rollback, push a commit whose smoke test fails (for example a frontend that
 returns 500 on `/healthz`) and show the red run with *rolled back*, then revert the commit.
 
 ## 4. Branching strategy

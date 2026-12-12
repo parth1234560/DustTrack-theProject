@@ -2,7 +2,7 @@
 
 How to understand, explain and demo DustTrack, in the order you would present it. Read it top to bottom once; before the
 presentation, re-read **§2 (the story)**, **§9 (numbers to remember)** and **§10 (problems we solved)**.
-For 58 examiner questions with answers, see [VIVA_QUESTIONS.md](VIVA_QUESTIONS.md).
+For 59 examiner questions with answers, see [VIVA_QUESTIONS.md](VIVA_QUESTIONS.md).
 
 ---
 
@@ -194,6 +194,7 @@ Examiners love these. Each one shows you understand the system, not only that it
 | 5 | Alarm e-mails were never delivered | the SNS topic used the AWS-managed key, which CloudWatch alarms cannot use | customer-managed KMS key with a policy for CloudWatch; delivery verified |
 | 6 | The CI deploy job would have been rejected | the pipeline's Kubernetes role (`edit` in the namespace) may not change ResourceQuota/LimitRange, but they were in the app manifests | moved them into Terraform (adopted with an import, no change to the cluster); a test now fails if a manifest needs more than `edit`; a server-side dry-run as the CI identity accepts every object |
 | 7 | Build/deploy jobs were skipped on GitHub | the variables were set on the `eks-dev` environment only; the job's `if:` runs before the environment is loaded | set them as **repository** variables |
+| 8 | CI could not sign in to AWS (`AssumeRoleWithWebIdentity` denied) | GitHub now sends the owner and repository **ids** in the OIDC subject; the role only trusted the name form | found the real subject in CloudTrail, changed the trust (Terraform, 1 change) to the id-pinned form; re-run deployed green |
 
 ## 11. Honest limits (say them before you are asked)
 

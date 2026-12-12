@@ -1,0 +1,89 @@
+# CI/CD deploy through GitHub Actions after the OIDC trust fix - recorded 2026-12-12T07:00:51Z
+
+## 1. Failure (run 48939842573, attempt 1): CloudTrail AssumeRoleWithWebIdentity, ap-south-1
+20 x 2026-12-12T06:08 AccessDenied repo:parth1234560@71459513/DustTrack-theProject@1410885009:ref:refs/heads/dusttrack-eks-deployment
+2 x 2026-12-12T06:09 AccessDenied repo:parth1234560@71459513/DustTrack-theProject@1410885009:ref:refs/heads/dusttrack-eks-deployment
+3 x 2026-12-12T06:35 Success repo:parth1234560@71459513/DustTrack-theProject@1410885009:ref:refs/heads/dusttrack-eks-deployment
+1 x 2026-12-12T06:36 Success repo:parth1234560@71459513/DustTrack-theProject@1410885009:environment:eks-dev
+
+## 2. Trust policy of dusttrack-dev-github-actions after terraform apply (0 added, 1 changed, 0 destroyed)
+{
+    "Arn": "arn:aws:iam::862994312911:role/dusttrack-dev-github-actions",
+    "CreateDate": "2026-12-11T17:33:17+00:00",
+    "Trust": {
+        "StringEquals": {
+            "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
+        },
+        "StringLike": {
+            "token.actions.githubusercontent.com:sub": [
+                "repo:parth1234560@71459513/DustTrack-theProject@1410885009:ref:refs/heads/dusttrack-eks-deployment",
+                "repo:parth1234560@71459513/DustTrack-theProject@1410885009:ref:refs/heads/main",
+                "repo:parth1234560@71459513/DustTrack-theProject@1410885009:environment:eks-dev"
+            ]
+        }
+    }
+}
+Permissions (unchanged):
+POLICYNAMES	ecr-push-eks-deploy
+
+## 3. GitHub Actions run 48939842573, attempt 2 (re-run after the fix) - commit 33e87f2
+https://github.com/parth1234560/DustTrack-theProject/actions/runs/48939842573 attempt 2 completed success 2026-12-12T06:33:49Z -> 2026-12-12T06:37:40Z
+success  Terraform (fmt, validate)  (2026-12-12T06:33:53Z -> 2026-12-12T06:34:28Z)
+success  Test (unit, integration, build, manifests)  (2026-12-12T06:33:53Z -> 2026-12-12T06:35:12Z)
+success  Security scans  (2026-12-12T06:33:53Z -> 2026-12-12T06:34:43Z)
+success  Build, scan and push ai  (2026-12-12T06:35:14Z -> 2026-12-12T06:36:18Z)
+success  Build, scan and push frontend  (2026-12-12T06:35:14Z -> 2026-12-12T06:35:52Z)
+success  Build, scan and push backend  (2026-12-12T06:35:14Z -> 2026-12-12T06:36:09Z)
+success  Rolling deploy to EKS  (2026-12-12T06:36:21Z -> 2026-12-12T06:37:39Z)
+           success  Set up job
+           success  Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+           success  Run aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+           success  Configure kubectl
+           success  Render manifests
+           success  Record current revisions (for the rollback report)
+           success  Apply (rolling update)
+           success  Wait for rollouts
+           success  Smoke test through the load balancer
+           skipped  Automatic rollback on failure
+           success  Deployment report
+           success  Post Run aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+           success  Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+           success  Complete job
+
+## 4. Images pushed by CI (ECR, immutable tag, scan on push)
+{ "repo": "dusttrack-frontend", "digest": "sha256:ec532e8af4b7aff72661f99cac63bcb9cc698bd8197bc30df7881e5e9cf98322", "tag": "sha-33e87f2", "scan": "COMPLETE", "findings": {}}
+{ "repo": "dusttrack-backend", "digest": "sha256:a07ae91ccdd86ac6d7b9542ab43a97832b0024034951862b0cf3c748c125667b", "tag": "sha-33e87f2", "scan": "COMPLETE", "findings": { "HIGH": 5, "MEDIUM": 2 }}
+{ "repo": "dusttrack-ai", "digest": "sha256:2e0b5aebd2291ebc9f0eb000a77acc0a27bf6c828226162f6f220dcd3e9ee2bb", "tag": "sha-33e87f2", "scan": "COMPLETE", "findings": { "HIGH": 5, "MEDIUM": 2 }}
+
+## 5. Cluster after the deploy
+NAME         READY   DESIRED   IMAGE
+ai-service   2       2         862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-ai:sha-33e87f2
+backend      1       1         862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-backend:sha-33e87f2
+frontend     2       2         862994312911.dkr.ecr.ap-south-1.amazonaws.com/dusttrack-frontend:sha-33e87f2
+ollama       1       1         ollama/ollama:0.40.21
+POD                          READY   STATUS    RESTARTS   NODE
+ai-service-c6cb766d6-h24m9   true    Running   0          ip-10-40-16-58.ap-south-1.compute.internal
+ai-service-c6cb766d6-nmk7q   true    Running   0          ip-10-40-5-92.ap-south-1.compute.internal
+backend-6b57969f74-6whf6     true    Running   0          ip-10-40-16-58.ap-south-1.compute.internal
+frontend-6976db79c7-njdxv    true    Running   0          ip-10-40-16-58.ap-south-1.compute.internal
+frontend-6976db79c7-wfxnc    true    Running   0          ip-10-40-5-92.ap-south-1.compute.internal
+ollama-5fc877b4b8-xtz89      true    Running   0          ip-10-40-5-92.ap-south-1.compute.internal
+rollout history frontend:
+6         evidence: rollback after failed deploy
+7         CI push 33e87f2 by parth1234560
+rollout history backend:
+2         deploy 1.4.0 (frontend startup fix)
+3         CI push 33e87f2 by parth1234560
+rollout history ai-service:
+2         deploy 1.4.0 (frontend startup fix)
+3         CI push 33e87f2 by parth1234560
+NAME         REFERENCE               TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+ai-service   Deployment/ai-service   cpu: 3%/60%   2         4         2          13h
+frontend     Deployment/frontend     cpu: 2%/60%   2         6         2          13h
+
+## 6. Through the ALB (HTTPS)
+GET /healthz -> 200
+GET /api/health -> 200
+10.40.16.115	healthy
+10.40.14.82	healthy
+End-to-end test after the deploy: see 2026-12-12-post-deploy-e2e.txt

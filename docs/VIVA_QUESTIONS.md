@@ -274,3 +274,12 @@ one is locked out.
 Cost over reliability in dev: one NAT gateway, Free Tier nodes, single-replica stateful services. Simplicity over performance: CPU
 inference instead of a GPU the account does not allow. Security over convenience: private nodes and namespace-only CI rights; the one
 exception is the public (IAM-authenticated) EKS endpoint so GitHub-hosted runners can deploy.
+
+**59. Your first real pipeline deploy failed. Why, and how did you fix it?**
+The build jobs could not sign in to AWS: `AssumeRoleWithWebIdentity` was denied. CloudTrail showed the subject GitHub actually sent:
+`repo:parth1234560@71459513/DustTrack-theProject@1410885009:ref:refs/heads/dusttrack-eks-deployment` - GitHub now includes the
+owner and repository **ids**. The role trusted only `repo:parth1234560/DustTrack-theProject:...`. I confirmed the ids with the GitHub
+API, changed the trust in Terraform to the id-pinned subjects only (plan: 1 changed, 0 added, 0 destroyed; same role ARN), and re-ran
+the pipeline: every job green, then the E2E test passed 23/23. The ids are also safer: a new repository with the same name would
+have different ids and could not use the role.
+
