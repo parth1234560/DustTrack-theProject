@@ -24,7 +24,7 @@ metadata:
     {{- include "dusttrack.labels" . | nindent 4 }}
 spec:
   revisionHistoryLimit: 5   # old ReplicaSets kept for "kubectl rollout undo"; Git (Argo CD) is the full history
-  replicas: 1                 # one pod per RWO model volume; see docs/EKS_DEPLOYMENT.md for scaling
+  replicas: 1                 # one pod per RWO model volume
   strategy:
     type: Recreate            # the RWO PVC cannot attach to two pods during a rolling update
   selector:
@@ -50,7 +50,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
         # The official ollama/ollama image runs as root and stores models in
         # /root/.ollama. Privilege escalation and all capabilities are removed below.
-      # Optional: pin inference to a dedicated node group (see EKS_DEPLOYMENT.md).
+      # Optional: pin inference to a dedicated node group.
       # nodeSelector:
       #   dusttrack.io/workload: inference
       initContainers:
@@ -98,7 +98,7 @@ spec:
             - { name: scripts, mountPath: /opt/dusttrack, readOnly: true }
           # CPU inference of a 3.8B vision model (Q4_K_M weights ~3.2 GB, plus
           # vision encoder activations and an 8k KV cache). Sized to fit one
-          # m7i-flex.large node (2 vCPU / 8 GiB). See EKS_DEPLOYMENT.md.
+          # m7i-flex.large node (2 vCPU / 8 GiB).
           resources:
             requests: { cpu: 500m, memory: 5Gi }   # low request leaves room for spread app replicas; bursts to the 2-CPU limit
             limits: { cpu: "2", memory: 7Gi }

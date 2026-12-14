@@ -2,7 +2,7 @@
 # Create the whole AWS platform with Terraform, then configure kubectl.
 #   scripts/eks/up.sh                  dev (the deployed environment)
 #   TF_ENV=prod scripts/eks/up.sh      another environment from infra/environments/
-# Cost while running: about USD 0.52 per hour (see docs/COST_ESTIMATE.md).
+# Cost while running: about USD 0.52 per hour (see docs/PROOF_OF_WORK.md).
 source "$(dirname "$0")/common.sh"
 need terraform aws kubectl
 

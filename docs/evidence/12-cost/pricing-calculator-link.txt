@@ -1,4 +1,8 @@
 AWS Pricing Calculator - DustTrack UC07 dev (ap-south-1)
-Created: 2026-12-13 (public link, expires after 1 year)
-Monthly: 346.61 USD   12 months: 4,159.32 USD   Upfront: 0.00 USD
-https://calculator.aws/#/estimate?id=4d19ba1af2deaf17ffea367a922a2de82f7833e7
+Created: 2026-12-14 (public link, expires after 1 year)
+Monthly: 382.75 USD   12 months: 4,593.00 USD   Upfront: 0.00 USD
+https://calculator.aws/#/estimate?id=428d146ba1ffa09c4f01eba65e5a8e097036160a
+
+Changes since 2026-12-13 (346.61 USD): + RDS PostgreSQL Multi-AZ 35.90, - old SQLite volume 0.46,
++ second secret (RDS master password) 0.40, + 3 RDS alarms 0.30.
+Previous estimate (before RDS): https://calculator.aws/#/estimate?id=4d19ba1af2deaf17ffea367a922a2de82f7833e7

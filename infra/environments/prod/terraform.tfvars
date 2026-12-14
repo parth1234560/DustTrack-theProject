@@ -1,5 +1,5 @@
 # prod: same modules and code as dev, sized for availability. Defined for environment parity; NOT deployed
-# (it would roughly double the cost, see docs/COST_ESTIMATE.md). Apply only with TF_ENV=prod scripts/eks/up.sh.
+# (it would roughly double the cost, see docs/PROOF_OF_WORK.md). Apply only with TF_ENV=prod scripts/eks/up.sh.
 environment = "prod"
 region      = "ap-south-1"
 

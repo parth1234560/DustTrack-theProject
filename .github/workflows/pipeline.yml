@@ -116,7 +116,7 @@ jobs:
           file: k8s-rendered.yaml
           framework: kubernetes
           quiet: true
-          soft_fail: true # findings are reported; accepted ones are documented in docs/UC07_SUBMISSION.md
+          soft_fail: true # findings are reported, not blocking
 
   build:
     name: Build, scan and push ${{ matrix.service.name }}

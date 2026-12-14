@@ -6,7 +6,7 @@
 # local state were kept outside this repository (and which sets force_destroy = true). imports.tf
 # adopts the bucket here without changing it, so the bootstrap is reproducible from this repository;
 # "terraform destroy" is blocked by prevent_destroy because deleting the bucket would delete every
-# environment's state. After adopting it, retire the old configuration (see README.md).
+# environment's state. After adopting it, retire the old configuration.
 
 data "aws_caller_identity" "current" {}
 
