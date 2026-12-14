@@ -2,7 +2,7 @@
 #   * Container Insights log groups, created up front with a 7-day retention
 #   * SNS topic (encrypted) + optional e-mail subscription for alarms
 #   * CloudWatch alarms: node CPU/memory, failed nodes, container restarts per
-#     workload, Ollama not running
+#     workload, Ollama not running, pod deleted by a person
 #   * one CloudWatch dashboard: nodes, pods, restarts, alarms, ALB traffic/errors/
 #     latency, AI inference latency and application errors (Logs Insights)
 # Metrics come from the amazon-cloudwatch-observability EKS add-on.
@@ -120,6 +120,36 @@ resource "aws_cloudwatch_metric_alarm" "ollama_down" {
   ok_actions          = [aws_sns_topic.alarms.arn]
 }
 
+# Fires when a person (or CI) deletes a pod. The restart alarm cannot see this: the replacement is a
+# new pod with 0 restarts. Source: the EKS audit log. Deletions by Kubernetes itself (rolling updates,
+# autoscaling, jobs) come from "system:" users and are ignored.
+resource "aws_cloudwatch_log_metric_filter" "pod_deleted" {
+  name           = "${var.name}-pod-deleted"
+  log_group_name = var.control_plane_log_group
+  pattern        = "{ ($.verb = \"delete\") && ($.objectRef.resource = \"pods\") && ($.objectRef.namespace = \"${var.app_namespace}\") && ($.user.username != \"system:*\") && ($.responseStatus.code = 200) }"
+
+  metric_transformation {
+    name      = "${var.name}-pod-deleted"
+    namespace = "DustTrack"
+    value     = "1"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "pod_deleted" {
+  alarm_name          = "${var.name}-pod-deleted"
+  alarm_description   = "Someone deleted a pod in namespace ${var.app_namespace}. Kubernetes replaces it automatically."
+  namespace           = aws_cloudwatch_log_metric_filter.pod_deleted.metric_transformation[0].namespace
+  metric_name         = aws_cloudwatch_log_metric_filter.pod_deleted.metric_transformation[0].name
+  statistic           = "Sum"
+  period              = 60
+  evaluation_periods  = 1
+  threshold           = 0
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+}
+
 # ---------------------------------------------------------------- dashboard
 locals {
   cluster_dim = ["ClusterName", var.cluster_name]
@@ -187,7 +217,8 @@ resource "aws_cloudwatch_dashboard" "this" {
           title = "Alarms"
           alarms = concat(
             [aws_cloudwatch_metric_alarm.node_cpu_high.arn, aws_cloudwatch_metric_alarm.node_memory_high.arn,
-            aws_cloudwatch_metric_alarm.failed_nodes.arn, aws_cloudwatch_metric_alarm.ollama_down.arn],
+              aws_cloudwatch_metric_alarm.failed_nodes.arn, aws_cloudwatch_metric_alarm.ollama_down.arn,
+            aws_cloudwatch_metric_alarm.pod_deleted.arn],
             [for a in aws_cloudwatch_metric_alarm.container_restarts : a.arn],
           )
         }

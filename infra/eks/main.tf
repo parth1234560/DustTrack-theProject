@@ -210,6 +210,8 @@ module "monitoring" {
   app_namespace = var.app_namespace
   alarm_email   = var.alarm_email
   kms_key_arn   = module.kms.key_arn
+
+  control_plane_log_group = module.cluster.control_plane_log_group_name
 }
 
 module "governance" {
