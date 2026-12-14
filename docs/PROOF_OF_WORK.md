@@ -118,13 +118,13 @@ During the first four tests below, a probe called the live site every 0.5 second
 
 | Test | Result | Evidence |
 | --- | --- | --- |
-| Rolling update | 18 of 18 requests succeeded | [log](evidence/09-rolling-update/2026-12-11-redeploy-rolling-update-rollback.txt) |
-| Rollback | 42 of 42 requests succeeded | [log](evidence/09-rolling-update/2026-12-11-redeploy-rolling-update-rollback.txt) |
-| Self-healing (pod deleted) | Replaced automatically; 17 of 17 requests succeeded | [log](evidence/11-self-healing/2026-12-11-redeploy-self-healing.txt) |
-| Broken release | Old pods kept serving; 66 of 68 requests succeeded. The other 2 got no reply, cause not proven | [log](evidence/10-rollback/2026-12-11-redeploy-failed-deploy-rollback.txt) |
-| Autoscaling (HPA) | Frontend 2 → 5 → 2 pods | [log](evidence/08-hpa/2026-12-11-redeploy-hpa-scaling.txt) |
-| Upload to AI result | 22 of 22 checks passed | [log](evidence/14-live-redeployment/2026-12-11-e2e-cognito-upload-ai.txt) |
-| Network isolation | 3 allowed, 5 blocked, as designed | [log](evidence/06-security/2026-12-11-redeploy-networkpolicy-test.txt) |
+| Rolling update | 18 of 18 requests succeeded | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/09-rolling-update/2026-12-11-redeploy-rolling-update-rollback.txt) |
+| Rollback | 42 of 42 requests succeeded | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/09-rolling-update/2026-12-11-redeploy-rolling-update-rollback.txt) |
+| Self-healing (pod deleted) | Replaced automatically; 17 of 17 requests succeeded | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/11-self-healing/2026-12-11-redeploy-self-healing.txt) |
+| Broken release | Old pods kept serving; 66 of 68 requests succeeded. The other 2 got no reply, cause not proven | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/10-rollback/2026-12-11-redeploy-failed-deploy-rollback.txt) |
+| Autoscaling (HPA) | Frontend 2 → 5 → 2 pods | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/08-hpa/2026-12-11-redeploy-hpa-scaling.txt) |
+| Upload to AI result | 22 of 22 checks passed | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/14-live-redeployment/2026-12-11-e2e-cognito-upload-ai.txt) |
+| Network isolation | 3 allowed, 5 blocked, as designed | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/06-security/2026-12-11-redeploy-networkpolicy-test.txt) |
 | Destroy from GitHub Actions | Succeeded on 14 December, about 24 minutes | [run](https://github.com/parth1234560/DustTrack-theProject/actions/runs/49197316253) |
 | Create from GitHub Actions | Succeeded on 14 December on the second run (section 7) | [run](https://github.com/parth1234560/DustTrack-theProject/actions/runs/49202241677) |
 
@@ -238,4 +238,4 @@ All routes start with `/api`. Every route except health and sign-in needs a Cogn
 | `infra/eks/`, `infra/environments/` | Terraform modules and settings per environment (dev is deployed; prod is only defined) |
 | `infra/bootstrap/` | State bucket, Terraform role and GitHub sign-in |
 | `.github/workflows/`, `scripts/` | Pipelines and helper scripts |
-| [docs/evidence/](evidence/) | Raw output of every recorded test |
+| [Test evidence](https://github.com/parth1234560/DustTrack-theProject/tree/ee2b91b/docs/evidence) | Raw output of every recorded test, kept in the Git history |

@@ -763,17 +763,17 @@ During the first four tests, a probe called the live site every 0.5 seconds.
 
 | Test | Result | Evidence |
 | --- | --- | --- |
-| Rolling update | 18 of 18 requests succeeded | [log](evidence/09-rolling-update/2026-12-11-redeploy-rolling-update-rollback.txt) |
-| Rollback | 42 of 42 requests succeeded | [log](evidence/09-rolling-update/2026-12-11-redeploy-rolling-update-rollback.txt) |
-| Pod deleted (self-healing) | Replaced; 17 of 17 requests succeeded | [log](evidence/11-self-healing/2026-12-11-redeploy-self-healing.txt) |
-| Broken release | Old pods kept serving; 66 of 68 requests succeeded. Two got no reply; the cause is not proven | [log](evidence/10-rollback/2026-12-11-redeploy-failed-deploy-rollback.txt) |
-| Container crash | Restarted in the same pod | [log](evidence/11-self-healing/2026-12-11-redeploy-crash-restart.txt) |
-| Autoscaling | Frontend 2 → 5 → 2 pods | [log](evidence/08-hpa/2026-12-11-redeploy-hpa-scaling.txt) |
-| Upload to AI result | 22 of 22 checks passed | [log](evidence/14-live-redeployment/2026-12-11-e2e-cognito-upload-ai.txt) |
-| Network rules | 3 allowed, 5 blocked, as designed | [log](evidence/06-security/2026-12-11-redeploy-networkpolicy-test.txt) |
-| Secret scan of the Git history | No credentials found | [log](evidence/06-security/2026-12-12-git-history-secret-scan.txt) |
-| Alarm e-mail | 2 sent, 2 delivered | [log](evidence/07-monitoring/2026-12-11-redeploy-monitoring-check.txt) |
-| GitOps release | Argo CD deployed from a commit | [log](evidence/05-cicd/2026-12-12-gitops-argocd.txt) |
+| Rolling update | 18 of 18 requests succeeded | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/09-rolling-update/2026-12-11-redeploy-rolling-update-rollback.txt) |
+| Rollback | 42 of 42 requests succeeded | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/09-rolling-update/2026-12-11-redeploy-rolling-update-rollback.txt) |
+| Pod deleted (self-healing) | Replaced; 17 of 17 requests succeeded | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/11-self-healing/2026-12-11-redeploy-self-healing.txt) |
+| Broken release | Old pods kept serving; 66 of 68 requests succeeded. Two got no reply; the cause is not proven | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/10-rollback/2026-12-11-redeploy-failed-deploy-rollback.txt) |
+| Container crash | Restarted in the same pod | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/11-self-healing/2026-12-11-redeploy-crash-restart.txt) |
+| Autoscaling | Frontend 2 → 5 → 2 pods | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/08-hpa/2026-12-11-redeploy-hpa-scaling.txt) |
+| Upload to AI result | 22 of 22 checks passed | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/14-live-redeployment/2026-12-11-e2e-cognito-upload-ai.txt) |
+| Network rules | 3 allowed, 5 blocked, as designed | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/06-security/2026-12-11-redeploy-networkpolicy-test.txt) |
+| Secret scan of the Git history | No credentials found | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/06-security/2026-12-12-git-history-secret-scan.txt) |
+| Alarm e-mail | 2 sent, 2 delivered | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/07-monitoring/2026-12-11-redeploy-monitoring-check.txt) |
+| GitOps release | Argo CD deployed from a commit | [log](https://github.com/parth1234560/DustTrack-theProject/blob/ee2b91b/docs/evidence/05-cicd/2026-12-12-gitops-argocd.txt) |
 | Destroy from GitHub, 14 December | Succeeded, about 24 minutes | [run](https://github.com/parth1234560/DustTrack-theProject/actions/runs/49197316253) |
 | Create from GitHub, 14 December | First run failed on database capacity; the second succeeded in about 30 minutes | [run](https://github.com/parth1234560/DustTrack-theProject/actions/runs/49202241677) |
 
