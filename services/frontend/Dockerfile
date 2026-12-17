@@ -14,7 +14,7 @@ ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 RUN npm run build
 
 # ---- runtime: static files served by non-root Nginx on port 8080 ----
-FROM nginxinc/nginx-unprivileged:1.29.8-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine AS runtime
 # Apply Alpine security fixes released after the base image was built
 # (Trivy gate: no fixable CRITICAL vulnerabilities).
 USER root
