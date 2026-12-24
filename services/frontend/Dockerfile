@@ -2,7 +2,7 @@
 # DustTrack frontend: Node build stage -> unprivileged Nginx runtime.
 
 # ---- build: compile the React app into static files ----
-FROM node:22.24.0-alpine AS build
+FROM node:26.15.1-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
