@@ -118,7 +118,7 @@ jobs:
           [ -n "$ROLE" ] || { echo "::error::Set the repository variable AWS_TERRAFORM_ROLE_ARN (terraform -chdir=infra/bootstrap output -raw terraform_role_arn)"; exit 1; }
 
       - name: Sign in to AWS (OIDC, Terraform role)
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_TERRAFORM_ROLE_ARN }}
           role-session-name: gha-create-${{ github.run_id }}
@@ -334,7 +334,7 @@ jobs:
           [ -n "$ROLE" ] || { echo "::error::Set the repository variable AWS_TERRAFORM_ROLE_ARN (terraform -chdir=infra/bootstrap output -raw terraform_role_arn)"; exit 1; }
 
       - name: Sign in to AWS (OIDC, Terraform role)
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_TERRAFORM_ROLE_ARN }}
           role-session-name: gha-destroy-${{ github.run_id }}

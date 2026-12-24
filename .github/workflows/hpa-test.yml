@@ -42,7 +42,7 @@ jobs:
         env:
           LOAD: ${{ inputs.load_seconds }}
         run: '[[ "$LOAD" =~ ^[0-9]+$ ]] && [ "$LOAD" -ge 60 ] && [ "$LOAD" -le 600 ] || { echo "::error::load_seconds must be 60-600"; exit 1; }'
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
